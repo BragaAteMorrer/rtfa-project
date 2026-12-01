@@ -1,0 +1,3 @@
+antenne:
+    path: /api/antenne
+    controller: App\Controller\AntenneController
