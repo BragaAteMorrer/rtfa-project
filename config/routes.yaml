@@ -1,3 +1,8 @@
 antenne:
     path: /api/antenne
     controller: App\Controller\AntenneController
+
+programmes:
+    path: /api/programmes
+    controller: App\Controller\ProgrammeController
+    methods: [GET]
