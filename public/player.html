@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>La Première — prototype RP</title>
+<style>body{margin:0;background:#111;color:white;font:16px sans-serif}main{position:relative;max-width:1100px;margin:auto}video,svg{width:100%;display:block;aspect-ratio:16/9;background:#000} [hidden]{display:none!important} #logo{position:absolute;right:3%;top:3%;font:bold 2em sans-serif} footer{padding:1em}button{padding:.6em}</style>
+<main><svg id="mire" viewBox="0 0 640 360" role="img" aria-label="Mire de test provisoire"><rect width="640" height="360" fill="#222"/><g fill="#fff"><rect x="20" y="20" width="100" height="220"/><rect x="120" y="20" width="100" height="220" fill="#d9d900"/><rect x="220" y="20" width="100" height="220" fill="#00baba"/><rect x="320" y="20" width="100" height="220" fill="#00b000"/><rect x="420" y="20" width="100" height="220" fill="#d000b0"/><rect x="520" y="20" width="100" height="220" fill="#c00000"/><text x="320" y="300" text-anchor="middle" font-size="24">LA PREMIÈRE — MIRE DE TEST</text></g></svg><video id="v" playsinline hidden preload="auto"></video><div id="logo">1</div></main>
+<footer><span id="status">Connexion…</span> · Fiction MilitaryRP <button id="sound">Activer le son</button></footer>
+<script>
+const v=document.querySelector('#v'), mire=document.querySelector('#mire'), status=document.querySelector('#status');
+let active=null, clock=null, busy=false; v.muted=true;
+function fallback(message){active=null;clock=null;v.pause();v.removeAttribute('src');v.load();v.hidden=true;mire.hidden=false;status.textContent=message;}
+function sync(){if(!active||!clock||v.readyState<1)return;const now=clock.time+(performance.now()-clock.at)/1000;const target=Math.max(0,now-active.start);if(now>=active.end){fallback('Transition');return;}if(Math.abs(v.currentTime-target)>1.5&&target<v.duration)v.currentTime=target;v.play().catch(()=>{status.textContent='Cliquer pour autoriser la lecture';});}
+async function refresh(){if(busy)return;busy=true;try{const sent=performance.now();const r=await fetch('/api/antenne',{cache:'no-store'});if(!r.ok)throw Error('HTTP');const data=await r.json();const received=performance.now();clock={time:data.serverTime+(received-sent)/2000,at:received};const p=data.program;if(!p){fallback('Hors programmes');return;}const changed=!active||active.url!==p.url||active.start!==p.start;active=p;status.textContent=p.title;if(changed){v.src=p.url;v.hidden=false;mire.hidden=true;v.load();}sync();}catch(e){fallback('Antenne indisponible — mire de secours');}finally{busy=false;}}
+v.addEventListener('loadedmetadata',sync);v.addEventListener('error',()=>fallback('Média indisponible'));
+document.querySelector('#sound').onclick=()=>{v.muted=false;v.play().catch(()=>{});};
+refresh();setInterval(refresh,2000);setInterval(sync,500);
+</script></html>
