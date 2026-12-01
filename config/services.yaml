@@ -4,3 +4,6 @@ services:
         autoconfigure: true
     App\Controller\AntenneController:
         public: true
+
+    App\Controller\ProgrammeController:
+        public: true
