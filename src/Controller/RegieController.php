@@ -40,8 +40,10 @@ final class RegieController
         ini_set('session.use_only_cookies','1');
         session_name('RTFAREGIE');
         session_set_cookie_params(['lifetime'=>0,'path'=>'/','secure'=>$request->isSecure(),'httponly'=>true,'samesite'=>'Strict']);
-        session_start();
+        ini_set('session.gc_maxlifetime','7200');
+        if(!session_start())return $this->response(['error'=>'Session indisponible'],503);
         $action=$request->query->get('action','state');
+        if($request->isMethod('POST') && $request->headers->get('X-RTFA-Request')!=='regie')return $this->response(['error'=>'Requête refusée'],403);
         if($request->isMethod('POST') && $action==='login'){
             $lock=fopen($var.'/login.lock','c+');
             if(!$lock || !flock($lock,LOCK_EX)) return $this->response(['error'=>'Indisponible'],503);
@@ -51,7 +53,7 @@ final class RegieController
                 $attempts=array_values(array_filter($attempts,fn($t)=>is_int($t)&&$t>$now-300));
                 if(count($attempts)>=10) return $this->response(['error'=>'Trop de tentatives. Réessayer dans cinq minutes.'],429);
                 $password=$request->request->get('password','');
-                if(!is_string($password)||strlen($password)>1024||!password_verify($password,trim(file_get_contents($auth)))){
+                if(!is_string($password)||strlen($password)>72||!password_verify($password,trim(file_get_contents($auth)))){
                     $attempts[]=$now;$this->store($var.'/login-attempts.json',$attempts);
                     return $this->response(['error'=>'Identifiants invalides'],401);
                 }
