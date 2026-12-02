@@ -10,3 +10,6 @@ services:
 
     App\Controller\RegieController:
         public: true
+
+    App\Controller\IdentityController:
+        public: true
