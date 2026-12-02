@@ -130,6 +130,62 @@ final class RegieController
                 $record('MODÈLE SUPPRIMÉ',$name);
                 return $this->response(['ok'=>true]);
             }
+            if(in_array($action,['upload-begin','upload-chunk','upload-status','upload-finish','upload-cancel'],true)){
+                $dir=$var.'/uploads';
+                if(!is_dir($dir)&&!mkdir($dir,0700,true)&&!is_dir($dir))throw new \RuntimeException('Stockage temporaire indisponible');
+                // All operations are already serialized by the regie lock.
+                foreach(glob($dir.'/*.json')?:[] as $old){
+                    if(filemtime($old)<time()-86400){$key=basename($old,'.json');if(preg_match('/^[a-f0-9]{32}$/D',$key)){@unlink($dir.'/'.$key.'.part');@unlink($old);}}
+                }
+                if($action==='upload-begin'){
+                    $title=trim($request->request->get('title',''));
+                    $category=$request->request->get('category','Autre');
+                    $duration=filter_var($request->request->get('duration'),FILTER_VALIDATE_FLOAT);
+                    $size=filter_var($request->request->get('size'),FILTER_VALIDATE_INT);
+                    if($title===''||strlen($title)>200||!in_array($category,['JT','Météo du Front','Émission','Publicité','Jingle','Bande-annonce','Documentaire','Autre'],true)||$duration===false||!is_finite($duration)||$duration<=0||$duration>86400||$size===false||$size<4||$size>1073741824)throw new \InvalidArgumentException('Métadonnées invalides ou fichier supérieur à 1 Gio');
+                    $active=glob($dir.'/*.json')?:[];
+                    $reserved=0;
+                    foreach($active as $p)$reserved+=(int)($this->library($p)['size']??0);
+                    if(count($active)>=4||$reserved+$size>2147483648)throw new \InvalidArgumentException('Limite des imports temporaires atteinte');
+                    if(disk_free_space($dir)<$size+67108864)throw new \InvalidArgumentException('Espace disque insuffisant');
+                    $id=bin2hex(random_bytes(16));
+                    $this->store($dir.'/'.$id.'.json',['title'=>$title,'category'=>$category,'duration'=>$duration,'size'=>$size]);
+                    return $this->response(['id'=>$id,'offset'=>0]);
+                }
+                $id=$request->request->get('id','');
+                if(!preg_match('/^[a-f0-9]{32}$/D',$id))throw new \InvalidArgumentException('Import inconnu');
+                $metaPath=$dir.'/'.$id.'.json';$part=$dir.'/'.$id.'.part';
+                if(!is_file($metaPath))return $this->response(['error'=>'Import expiré ou inconnu'],404);
+                $meta=$this->library($metaPath);
+                clearstatcache(true,$part);$offset=is_file($part)?filesize($part):0;
+                if($action==='upload-status')return $this->response(['offset'=>$offset,'size'=>$meta['size']]);
+                if($action==='upload-cancel'){@unlink($part);unlink($metaPath);return $this->response(['ok'=>true]);}
+                if($action==='upload-chunk'){
+                    $chunk=$request->files->get('chunk');
+                    $position=filter_var($request->request->get('offset'),FILTER_VALIDATE_INT);
+                    if(!$chunk instanceof \Symfony\Component\HttpFoundation\File\UploadedFile||!$chunk->isValid()||$position===false||$position<0||$chunk->getSize()<1||$chunk->getSize()>2097152)throw new \InvalidArgumentException('Bloc invalide');
+                    if($position!==$offset)return $this->response(['error'=>'Position incorrecte','offset'=>$offset],409);
+                    $data=file_get_contents($chunk->getPathname());
+                    if($data===false||$offset+strlen($data)>$meta['size'])throw new \InvalidArgumentException('Bloc hors limites');
+                    if($offset===0&&substr($data,0,4)!=="\x1a\x45\xdf\xa3")throw new \InvalidArgumentException('Conteneur EBML/WebM attendu');
+                    $handle=fopen($part,'c+b');
+                    if(!$handle)throw new \RuntimeException('Écriture impossible');
+                    try {
+                        if(fseek($handle,$offset)!==0||fwrite($handle,$data)!==strlen($data)||!fflush($handle)){ftruncate($handle,$offset);throw new \RuntimeException('Écriture incomplète');}
+                    }finally{fclose($handle);}
+                    chmod($part,0600);touch($metaPath);
+                    return $this->response(['offset'=>$offset+strlen($data)]);
+                }
+                if($offset!==$meta['size']||!is_file($part))throw new \InvalidArgumentException('Import incomplet');
+                $name=$id.'.webm';
+                if(is_file($media.'/'.$name))throw new \RuntimeException('Collision de média');
+                if(!rename($part,$media.'/'.$name))throw new \RuntimeException('Publication du média impossible');
+                chmod($media.'/'.$name,0644);
+                $library[$name]=['title'=>$meta['title'],'category'=>$meta['category'],'duration'=>$meta['duration']];
+                try{$this->store($var.'/library.json',$library);}catch(\Throwable $e){rename($media.'/'.$name,$part);chmod($part,0600);throw $e;}
+                unlink($metaPath);$record('IMPORT SEGMENTÉ',$meta['title']);
+                return $this->response(['ok'=>true,'file'=>$name]);
+            }
             if($action==='take'){
                 $file=$request->request->get('file','');
                 $title=trim($request->request->get('title',''));
