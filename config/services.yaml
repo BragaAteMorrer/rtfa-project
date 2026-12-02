@@ -13,3 +13,6 @@ services:
 
     App\Controller\IdentityController:
         public: true
+
+    App\Controller\AudienceController:
+        public: true
