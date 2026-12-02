@@ -15,7 +15,7 @@ cleanup() {
     cat "$log"
   fi
   rm -f "$log"
-  rm -rf "$work" var/sessions var/regie-password var/regie.lock var/login.lock var/login-attempts.json var/library.json var/schedule.json var/schedule-history.json var/antenna-mode.json var/branding.json var/newsroom.json var/audit.json var/templates.json var/uploads var/identity public/media
+  rm -rf "$work" var/sessions var/regie-password var/regie.lock var/login.lock var/login-attempts.json var/library.json var/schedule.json var/schedule-history.json var/antenna-mode.json var/branding.json var/newsroom.json var/audit.json var/templates.json var/uploads var/identity var/accounts.json public/media
   exit "$code"
 }
 trap cleanup EXIT
@@ -90,6 +90,18 @@ cmp "$work/logo.png" "$work/received.png"
 curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d 'name=RTFA&logo=1&remove_logoImage=1' "$base/api/regie?action=branding" >/dev/null
 [[ "$(curl -sS -o /dev/null -w '%{http_code}' "$base/api/identity/$image_id")" == 404 ]]
 echo "Identity upload, public serving and removal tests OK"
+
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d 'username=reporter&name=Reporter&role=journalist&enabled=1&password=RTFA-test-journalist-2026' "$base/api/regie?action=account-save" >/dev/null
+curl -fsS -c "$work/reporter-cookies" -H 'X-RTFA-Request: regie' -d 'username=reporter&password=RTFA-test-journalist-2026' "$base/api/regie?action=login" > "$work/reporter-login"
+rcsrf=$(php -r '$d=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR);echo $d["csrf"];' "$work/reporter-login")
+curl -fsS -b "$work/reporter-cookies" "$base/api/regie" | php -r '$d=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR);exit($d["user"]["role"]==="journalist"&&$d["accounts"]===[]&&$d["audit"]===[]?0:1);'
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' -b "$work/reporter-cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $rcsrf" -d mode=mire "$base/api/regie?action=mode")" == 403 ]]
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' -b "$work/reporter-cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $rcsrf" -d 'title=News&kind=JT&status=approved' "$base/api/regie?action=news-save")" == 403 ]]
+curl -fsS -b "$work/reporter-cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $rcsrf" -d 'title=News&kind=JT&status=draft' "$base/api/regie?action=news-save" >/dev/null
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d 'username=reporter&name=Reporter&role=journalist&enabled=0' "$base/api/regie?action=account-save" >/dev/null
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' -b "$work/reporter-cookies" "$base/api/regie")" == 401 ]]
+echo "Named accounts, permission enforcement and session revocation tests OK"
+
 
 
 
