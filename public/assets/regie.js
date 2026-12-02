@@ -34,7 +34,7 @@ function renderEntries(){
   entries.sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));renderTimeline();$('entries').replaceChildren();$('entryCount').textContent=entries.length;
   for(const [i,e] of entries.entries()){
     const tr=document.createElement('tr');cell(tr,dateFmt.format(new Date(e.start)));cell(tr,dateFmt.format(new Date(Date.parse(e.start)+e.duration*1000)));cell(tr,e.title);cell(tr,duration(e.duration));
-    const td=cell(tr,'');td.append(button('Modifier',()=>{ $('pick').value=e.file;$('start').value=localInput(new Date(e.start));$('title').value=e.title;$('duration').value=e.duration;editing=e;$('entrySubmit').textContent='Enregistrer la modification';$('cancelEntry').hidden=false;$('title').focus();notify('Modifier les champs puis enregistrer.');}),button('Retirer',()=>{if(pending)return;if(editing===e)cancelEntryEdit();entries.splice(i,1);setDirty(true);renderEntries();}));
+    const td=cell(tr,'');td.append(button('Modifier',()=>{if(pending)return;if(editing&&editing!==e&&!confirm('Abandonner cette modification ?'))return; $('pick').value=e.file;$('start').value=localInput(new Date(e.start));$('title').value=e.title;$('duration').value=e.duration;editing=e;$('entrySubmit').textContent='Enregistrer la modification';$('cancelEntry').hidden=false;$('title').focus();notify('Modifier les champs puis enregistrer.');}),button('Retirer',()=>{if(pending)return;if(editing===e)cancelEntryEdit();entries.splice(i,1);setDirty(true);renderEntries();}));
     $('entries').append(tr);
   }
   if(!entries.length){const tr=document.createElement('tr');const td=cell(tr,'Aucun programme planifié — la mire reste à l’antenne.');td.colSpan=5;$('entries').append(tr);}
@@ -60,8 +60,8 @@ async function load({keepDraft=false}={}){
 }
 async function run(fn){if(pending)return;pending=true;$('publish').disabled=true;try{await fn();}catch(e){notify(e.message,true);}finally{pending=false;$('publish').disabled=!dirty;}}
 $('loginForm').addEventListener('submit',e=>{e.preventDefault();run(async()=>{const f=e.currentTarget||$('loginForm');await api('login',{method:'POST',body:new FormData(f)});f.reset();await load();notify('Régie ouverte');});});
-$('logout').onclick=()=>run(async()=>{if(dirty&&!confirm('Abandonner les modifications non publiées ?'))return;await api('logout',{method:'POST'});setDirty(false);showLogin();});
-$('refresh').onclick=()=>run(async()=>{if(dirty&&!confirm('Abandonner le brouillon local ?'))return;await load();notify('Conducteur actualisé');});
+$('logout').onclick=()=>run(async()=>{if((dirty||editing)&&!confirm('Abandonner les modifications non publiées ?'))return;await api('logout',{method:'POST'});cancelEntryEdit();setDirty(false);showLogin();});
+$('refresh').onclick=()=>run(async()=>{if((dirty||editing)&&!confirm('Abandonner le brouillon local ?'))return;await load();notify('Conducteur actualisé');});
 $('pick').onchange=()=>{const m=media.find(m=>m.file===$('pick').value);if(m){$('title').value=m.title;$('duration').value=m.duration??'';}};
 $('start').value=localInput(new Date(Date.now()+300000));
 $('chain').onclick=()=>{const end=Math.max(Date.now(),...entries.map(e=>Date.parse(e.start)+e.duration*1000));$('start').value=localInput(new Date(Math.ceil(end/1000)*1000));};
@@ -103,7 +103,7 @@ function renderOperations(data){
   const list=$('historyList');list.replaceChildren();
   for(const h of data.history){
     const row=document.createElement('div');row.className='historyRow';const label=document.createElement('span');label.textContent=dateFmt.format(new Date(h.at))+' · '+h.count+' programmes';
-    row.append(label,button('Charger le brouillon',()=>run(async()=>{if(dirty&&!confirm('Remplacer le brouillon actuel ?'))return;const result=await api('history',{method:'POST',body:new URLSearchParams({id:h.id})});cancelEntryEdit();entries=result.entries;revision=result.revision;setDirty(true);renderEntries();document.querySelector('[data-tab="schedule"]').click();notify('Version historique chargée, non publiée');})));list.append(row);
+    row.append(label,button('Charger le brouillon',()=>run(async()=>{if((dirty||editing)&&!confirm('Remplacer le brouillon actuel ?'))return;const result=await api('history',{method:'POST',body:new URLSearchParams({id:h.id})});cancelEntryEdit();entries=result.entries;revision=result.revision;setDirty(true);renderEntries();document.querySelector('[data-tab="schedule"]').click();notify('Version historique chargée, non publiée');})));list.append(row);
   }
   if(!data.history.length)list.textContent='Aucune version précédente.';
 }
@@ -143,6 +143,6 @@ function relative(items){const origin=Date.parse(items[0].start);return items.ma
 function insertRelative(items){if(editing)throw Error('Terminer la modification en cours');const start=Date.parse(parisInstant($('templateStart').value));const next=items.map(e=>({file:e.file,title:e.title,duration:e.duration,start:new Date(start+e.offset*1000).toISOString()}));if(entries.length+next.length>5000)throw Error('Limite du conducteur');const all=[...entries,...next].sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));for(let i=1;i<all.length;i++)if(Date.parse(all[i].start)<Date.parse(all[i-1].start)+all[i-1].duration*1000)throw Error('Chevauchement : aucun changement effectué');entries=all;setDirty(true);renderEntries();notify(next.length+' programmes ajoutés au brouillon');}
 $('copyDay').onclick=()=>run(async()=>insertRelative(relative(sourceEntries())));
 function renderTemplates(){const select=$('templatePick'),old=select.value;select.replaceChildren(new Option('Sélectionner un modèle',''));for(const t of templates)select.add(new Option(t.name+' · '+t.entries.length+' programmes',t.id));if(templates.some(t=>t.id===old))select.value=old;}
-$('saveTemplate').onclick=()=>run(async()=>{const items=sourceEntries();const name=prompt('Nom du modèle de soirée');if(!name)return;await api('template-save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,entries:items})});await load({keepDraft:dirty});notify('Modèle enregistré');});
+$('saveTemplate').onclick=()=>run(async()=>{const items=sourceEntries();const name=prompt('Nom du modèle de soirée');if(!name)return;await api('template-save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,entries:items})});await load({keepDraft:dirty||!!editing});notify('Modèle enregistré');});
 $('applyTemplate').onclick=()=>run(async()=>{const t=templates.find(t=>t.id===$('templatePick').value);if(!t)throw Error('Choisir un modèle');insertRelative(t.entries);});
 $('deleteTemplate').onclick=()=>run(async()=>{const t=templates.find(t=>t.id===$('templatePick').value);if(!t||!confirm('Supprimer ce modèle ?'))return;await api('template-delete',{method:'POST',body:new URLSearchParams({id:t.id})});await load({keepDraft:dirty});notify('Modèle supprimé');});
