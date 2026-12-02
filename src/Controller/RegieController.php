@@ -1,0 +1,130 @@
+<?php
+namespace App\Controller;
+
+use App\Service\Schedule;
+use Symfony\Component\HttpFoundation\{Request,JsonResponse};
+
+final class RegieController
+{
+    private function response(array $data, int $status=200): JsonResponse
+    {
+        return new JsonResponse($data,$status,['Cache-Control'=>'no-store','X-Content-Type-Options'=>'nosniff']);
+    }
+
+    private function store(string $path,array $data): void
+    {
+        $tmp=tempnam(dirname($path),'regie-');
+        if($tmp===false) throw new \RuntimeException('Stockage indisponible');
+        try {
+            chmod($tmp,0600);
+            if(file_put_contents($tmp,json_encode($data,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT))===false || !rename($tmp,$path))
+                throw new \RuntimeException('Écriture impossible');
+        } finally { if(is_file($tmp)) unlink($tmp); }
+    }
+
+    private function library(string $path): array
+    {
+        return is_file($path) ? json_decode(file_get_contents($path),true,512,JSON_THROW_ON_ERROR) : [];
+    }
+
+    public function __invoke(Request $request): JsonResponse
+    {
+        $root=dirname(__DIR__,2);
+        $var=$root.'/var';
+        $media=$root.'/public/media';
+        $auth=$var.'/regie-password';
+        if(!is_file($auth)) return $this->response(['error'=>'Régie non initialisée. Utiliser tools/regie-password.php en SSH.'],503);
+        if(!is_dir($var.'/sessions') && !mkdir($var.'/sessions',0700,true) && !is_dir($var.'/sessions')) return $this->response(['error'=>'Sessions indisponibles'],503);
+        session_save_path($var.'/sessions');
+        ini_set('session.use_strict_mode','1');
+        ini_set('session.use_only_cookies','1');
+        session_name('RTFAREGIE');
+        session_set_cookie_params(['lifetime'=>0,'path'=>'/','secure'=>$request->isSecure(),'httponly'=>true,'samesite'=>'Strict']);
+        session_start();
+        $action=$request->query->get('action','state');
+        if($request->isMethod('POST') && $action==='login'){
+            $lock=fopen($var.'/login.lock','c+');
+            if(!$lock || !flock($lock,LOCK_EX)) return $this->response(['error'=>'Indisponible'],503);
+            try {
+                $attempts=$this->library($var.'/login-attempts.json');
+                $now=time();
+                $attempts=array_values(array_filter($attempts,fn($t)=>is_int($t)&&$t>$now-300));
+                if(count($attempts)>=10) return $this->response(['error'=>'Trop de tentatives. Réessayer dans cinq minutes.'],429);
+                $password=$request->request->get('password','');
+                if(!is_string($password)||strlen($password)>1024||!password_verify($password,trim(file_get_contents($auth)))){
+                    $attempts[]=$now;$this->store($var.'/login-attempts.json',$attempts);
+                    return $this->response(['error'=>'Identifiants invalides'],401);
+                }
+                $this->store($var.'/login-attempts.json',[]);
+                session_regenerate_id(true);
+                $_SESSION=['auth'=>hash_file('sha256',$auth),'csrf'=>bin2hex(random_bytes(32)),'seen'=>$now];
+                return $this->response(['ok'=>true,'csrf'=>$_SESSION['csrf']]);
+            } finally { flock($lock,LOCK_UN);fclose($lock); }
+        }
+        if(!isset($_SESSION['auth'],$_SESSION['seen']) || !hash_equals(hash_file('sha256',$auth),$_SESSION['auth']) || time()-$_SESSION['seen']>7200){
+            $_SESSION=[];
+            return $this->response(['error'=>'Connexion requise'],401);
+        }
+        $_SESSION['seen']=time();
+        if($request->isMethod('POST') && !hash_equals($_SESSION['csrf'],$request->headers->get('X-CSRF-Token',''))) return $this->response(['error'=>'Jeton de sécurité invalide'],403);
+        if($request->isMethod('POST') && $action==='logout'){
+            $_SESSION=[];session_destroy();return $this->response(['ok'=>true]);
+        }
+        $csrf=$_SESSION['csrf'];
+        session_write_close();
+        $lock=fopen($var.'/regie.lock','c+');
+        if(!$lock||!flock($lock,LOCK_EX)) return $this->response(['error'=>'Stockage indisponible'],503);
+        try {
+            $entries=Schedule::read($var.'/schedule.json');
+            $library=$this->library($var.'/library.json');
+            $revision=hash('sha256',json_encode($entries,JSON_THROW_ON_ERROR));
+            if($request->isMethod('GET') && $action==='state'){
+                $files=[];
+                foreach(glob($media.'/*.webm')?:[] as $path){
+                    $name=basename($path);
+                    if(!preg_match('/^[a-zA-Z0-9_-]+\.webm$/D',$name)||!is_file($path))continue;
+                    $files[]=['file'=>$name,'title'=>$library[$name]['title']??$name,'category'=>$library[$name]['category']??'Autre','duration'=>$library[$name]['duration']??null,'bytes'=>filesize($path)];
+                }
+                return $this->response(['csrf'=>$csrf,'revision'=>$revision,'entries'=>$entries,'media'=>$files,'serverTime'=>microtime(true),'uploadLimit'=>ini_get('upload_max_filesize')]);
+            }
+            if(!$request->isMethod('POST'))return $this->response(['error'=>'Méthode interdite'],405);
+            if($action==='schedule'){
+                $body=json_decode($request->getContent(),true,512,JSON_THROW_ON_ERROR);
+                if(($body['revision']??null)!==$revision)return $this->response(['error'=>'Le conducteur a changé. Recharger avant de modifier.'],409);
+                if(!is_array($body['entries']??null)||!array_is_list($body['entries'])||count($body['entries'])>5000)throw new \InvalidArgumentException('Conducteur invalide');
+                $next=Schedule::validate($body['entries']);
+                foreach($next as $e){
+                    if(!is_file($media.'/'.$e['file']))throw new \InvalidArgumentException('Média absent : '.$e['file']);
+                    if(isset($library[$e['file']]['duration']) && $e['duration']>$library[$e['file']]['duration']+0.5)throw new \InvalidArgumentException('Durée supérieure au média : '.$e['file']);
+                }
+                Schedule::save($var.'/schedule.json',$next);
+                return $this->response(['ok'=>true]);
+            }
+            if($action==='upload'||$action==='metadata'){
+                $title=trim($request->request->get('title',''));
+                $category=$request->request->get('category','Autre');
+                $duration=filter_var($request->request->get('duration'),FILTER_VALIDATE_FLOAT);
+                if($title===''||strlen($title)>200||!in_array($category,['JT','Météo du Front','Émission','Publicité','Jingle','Bande-annonce','Documentaire','Autre'],true)||$duration===false||!is_finite($duration)||$duration<=0||$duration>86400)throw new \InvalidArgumentException('Métadonnées invalides');
+                if($action==='upload'){
+                    $file=$request->files->get('media');
+                    if(!$file instanceof \Symfony\Component\HttpFoundation\File\UploadedFile||!$file->isValid())throw new \InvalidArgumentException('Envoi invalide ou trop volumineux');
+                    $size=$file->getSize();
+                    if($size<4||$size>536870912||file_get_contents($file->getPathname(),false,null,0,4)!=="\x1a\x45\xdf\xa3")throw new \InvalidArgumentException('Conteneur EBML/WebM attendu (512 Mio maximum)');
+                    $name=bin2hex(random_bytes(16)).'.webm';
+                    if(!is_dir($media))throw new \RuntimeException('Médiathèque indisponible');
+                    $file->move($media,$name);chmod($media.'/'.$name,0644);
+                }else{
+                    $name=$request->request->get('file','');
+                    if(!preg_match('/^[a-zA-Z0-9_-]+\.webm$/D',$name)||!is_file($media.'/'.$name))throw new \InvalidArgumentException('Média inconnu');
+                    foreach($entries as $e)if($e['file']===$name && $e['duration']>$duration+0.5)throw new \InvalidArgumentException('Durée incompatible avec le conducteur');
+                }
+                $library[$name]=['title'=>$title,'category'=>$category,'duration'=>$duration];
+                $this->store($var.'/library.json',$library);
+                return $this->response(['ok'=>true,'file'=>$name]);
+            }
+            return $this->response(['error'=>'Action inconnue'],404);
+        } catch(\InvalidArgumentException|\JsonException $e){return $this->response(['error'=>$e->getMessage()],422);}
+        catch(\Throwable $e){error_log((string)$e);return $this->response(['error'=>'Erreur interne de la régie'],500);}
+        finally{flock($lock,LOCK_UN);fclose($lock);}
+    }
+}
