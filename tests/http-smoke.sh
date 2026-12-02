@@ -15,7 +15,7 @@ cleanup() {
     cat "$log"
   fi
   rm -f "$log"
-  rm -rf "$work" var/sessions var/regie-password var/regie.lock var/login.lock var/login-attempts.json var/library.json var/schedule.json var/schedule-history.json var/antenna-mode.json public/media
+  rm -rf "$work" var/sessions var/regie-password var/regie.lock var/login.lock var/login-attempts.json var/library.json var/schedule.json var/schedule-history.json var/antenna-mode.json var/branding.json var/newsroom.json var/audit.json public/media
   exit "$code"
 }
 trap cleanup EXIT
@@ -51,6 +51,15 @@ curl -fsS "$base/api/antenne" | php -r '$d=json_decode(stream_get_contents(STDIN
 curl -fsS -b "$work/cookies" "$base/api/regie" | php -r '$d=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR);exit(count($d["history"])===1?0:1);'
 [[ "$(curl -sS -o /dev/null -w '%{http_code}' -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d file=fixture.webm "$base/api/regie?action=delete")" == 422 ]]
 for path in index.html programmes.html assets/portal.js assets/player.js assets/mire.svg assets/regie.js; do curl -fsS "$base/$path" >/dev/null; done
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" --data-urlencode file=fixture.webm --data-urlencode title=Fixture --data-urlencode category=JT --data-urlencode duration=120 "$base/api/regie?action=metadata" >/dev/null
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d 'file=fixture.webm&title=Manual&duration=30' "$base/api/regie?action=take" >/dev/null
+curl -fsS "$base/api/antenne" | php -r '$d=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR);exit($d["mode"]==="manual"&&$d["program"]["title"]==="Manual"?0:1);'
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d 'name=La+Premiere&logo=1&ticker=Test' "$base/api/regie?action=branding" >/dev/null
+curl -fsS "$base/api/antenne" | php -r '$d=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR);exit($d["branding"]["ticker"]==="Test"?0:1);'
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d 'title=Edition&script=Texte&kind=JT&status=draft' "$base/api/regie?action=news-save" >/dev/null
+curl -fsS -b "$work/cookies" "$base/api/regie" | php -r '$d=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR);exit(count($d["news"])===1&&count($d["audit"])>=3?0:1);'
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d mode=auto "$base/api/regie?action=mode" >/dev/null
+echo "Manual playout, branding, newsroom and audit tests OK"
 curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -X POST "$base/api/regie?action=logout" >/dev/null
 [[ "$(curl -sS -o /dev/null -w '%{http_code}' -b "$work/cookies" "$base/api/regie")" == 401 ]]
 echo "Regie authentication, CSRF, revision and on-air tests OK"
