@@ -2,6 +2,11 @@
 use App\Kernel;
 use Symfony\Component\HttpFoundation\Request;
 require_once dirname(__DIR__).'/vendor/autoload.php';
+$releaseFile = __DIR__.'/release.txt';
+if (is_readable($releaseFile)) {
+    $releaseId = trim((string) file_get_contents($releaseFile));
+    if (preg_match('/^[0-9a-f]{40}$/D', $releaseId)) header('X-RTFA-Release: '.$releaseId);
+}
 
 $secret = $_SERVER['APP_SECRET'] ?? $_ENV['APP_SECRET'] ?? getenv('APP_SECRET');
 $secretFile = dirname(__DIR__).'/var/app-secret';
