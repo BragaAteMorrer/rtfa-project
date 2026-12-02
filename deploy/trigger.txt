@@ -1,2 +1,2 @@
-RTFA — première livraison de la régie centrale
-Requested deployment of tested main branch.
+RTFA — livraison portail public, régie et continuité antenne
+2026-12-02 — v0.2
