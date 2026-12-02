@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 027
+sha=${1:?release SHA required}
+[[ "$sha" =~ ^[0-9a-f]{40}$ ]] || exit 2
+root="$HOME/rtfa-deploy"
+archive="$root/incoming-$sha.tar.gz"
+release="$root/releases/$sha-$(date +%s)-$$"
+mkdir -p "$root/releases" "$root/shared/var" "$root/shared/media"
+exec 9>"$root/deploy.lock"
+flock -n 9 || { echo "Deployment already running"; exit 1; }
+php=/opt/alt/php85/usr/bin/php
+[[ -x "$php" ]] || { echo "PHP 8.5 CLI unavailable at expected path"; exit 1; }
+"$php" -r 'exit(PHP_VERSION_ID >= 80500 && PHP_VERSION_ID < 80600 ? 0 : 1);'
+[[ -f "$archive" ]] || exit 1
+[[ ! -e "$root/current" || -L "$root/current" ]] || { echo "current must be a symlink"; exit 1; }
+old=$(readlink "$root/current" || true)
+if [[ -n "$old" ]]; then
+  [[ "$old" == "$root/releases/"* && -d "$old/public" ]] || { echo "Unexpected current target"; exit 1; }
+fi
+if [[ ! -s "$root/shared/var/app-secret" ]]; then
+  (umask 077; "$php" -r 'echo bin2hex(random_bytes(32));' > "$root/shared/var/app-secret")
+fi
+chmod 600 "$root/shared/var/app-secret"
+mkdir "$release"
+switched=0
+rollback() {
+  code=$?
+  trap - EXIT
+  if [[ $code != 0 && $switched == 1 ]]; then
+    if [[ -n "$old" ]]; then
+      ln -s "$old" "$root/rollback-$$"
+      mv -Tf "$root/rollback-$$" "$root/current"
+      echo "Previous release restored"
+    else
+      rm -f "$root/current"
+      echo "First release failed; current removed"
+    fi
+  fi
+  rm -f "$archive"
+  exit "$code"
+}
+trap rollback EXIT
+tar -xzf "$archive" -C "$release"
+[[ -f "$release/vendor/autoload_runtime.php" && -f "$release/public/index.php" ]]
+[[ ! -e "$release/var" && ! -e "$release/public/media" ]]
+ln -s "$root/shared/var" "$release/var"
+ln -s "$root/shared/media" "$release/public/media"
+"$php" -r 'require $argv[1];' "$release/vendor/autoload.php"
+"$php" "$release/tests/schedule.php"
+printf '%s\n' "$sha" > "$release/public/release.txt"
+ln -s "$release" "$root/next-$$"
+mv -Tf "$root/next-$$" "$root/current"
+switched=1
+url=https://rtfa.bragaatemorrer.fr
+for attempt in 1 2 3 4 5; do
+  if [[ "$(curl -fsS --max-time 10 "$url/release.txt?rev=$sha" || true)" == "$sha" ]] &&
+     curl -fsS --max-time 10 "$url/api/antenne?rev=$sha" | "$php" -r '$d=json_decode(stream_get_contents(STDIN),true);exit(is_array($d)&&isset($d["serverTime"])&&array_key_exists("program",$d)?0:1);'; then
+    curl -fsS --max-time 10 "$url/player.html" >/dev/null
+    for private in composer.json var/app-secret vendor/autoload.php; do
+      status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$url/$private")
+      [[ "$status" == 403 || "$status" == 404 ]] || { echo "Unexpected HTTP status for private path: $private"; exit 1; }
+    done
+    echo "Deployment healthy: $sha"
+    exit 0
+  fi
+  sleep 3
+done
+echo "HTTP health check failed; check document root, TLS and PHP handler"
+exit 1
