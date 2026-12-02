@@ -49,7 +49,7 @@ tar -xzf "$archive" -C "$release"
 chmod 755 "$release/public"
 chmod 711 "$release"
 if [[ ! -e "$root/shared/media/.htaccess" ]]; then
-  cat > "$root/shared/media/.htaccess" <<\'MEDIA_RULES\'
+  cat > "$root/shared/media/.htaccess" <<'MEDIA_RULES'
 Options -Indexes
 <FilesMatch "^(?![a-zA-Z0-9_-]+\\.webm$).+">
     Require all denied
@@ -64,6 +64,7 @@ ln -s "$root/shared/media" "$release/public/media"
 "$php" -r 'require $argv[1];' "$release/vendor/autoload.php"
 "$php" "$release/tests/schedule.php"
 printf '%s\n' "$sha" > "$release/public/release.txt"
+chmod 644 "$release/public/release.txt"
 ln -s "$release" "$root/next-$$"
 mv -Tf "$root/next-$$" "$root/current"
 switched=1
