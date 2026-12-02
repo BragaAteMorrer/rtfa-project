@@ -41,6 +41,7 @@ rollback() {
       echo "First release failed; current removed"
     fi
   fi
+  if [[ -n "${probe:-}" ]]; then rm -rf "$probe"; fi
   rm -f "$archive"
   exit "$code"
 }
@@ -70,14 +71,30 @@ ln -s "$release" "$root/next-$$"
 mv -Tf "$root/next-$$" "$root/current"
 switched=1
 url=https://rtfa.bragaatemorrer.fr
-for attempt in 1 2 3 4 5; do
-  if [[ "$(curl -fsS --max-time 10 "$url/release.txt?rev=$sha" || true)" == "$sha" ]] &&
-     curl -fsS --max-time 10 "$url/api/antenne?rev=$sha" | "$php" -r '$d=json_decode(stream_get_contents(STDIN),true);exit(is_array($d)&&isset($d["serverTime"])&&array_key_exists("program",$d)?0:1);'; then
+probe=$(mktemp -d)
+# Keep private probe files outside the document root.
+check_release() {
+  local endpoint=$1 expected=$2 status actual
+  status=$(curl -sS --max-time 10 -H 'Cache-Control: no-cache' -D "$probe/headers" -o "$probe/body" -w '%{http_code}' "$url/$endpoint?rev=$sha&probe=$attempt") || return 1
+  actual=$(awk 'tolower($1)=="x-rtfa-release:" {gsub(/\r/,"",$2); print $2}' "$probe/headers" | tail -n 1)
+  echo "HTTPS $endpoint: $status; PHP release: ${actual:-unknown}"
+  [[ "$actual" == "$sha" ]] || return 1
+  if [[ "$expected" == public ]]; then
+    [[ "$status" == 200 ]] || return 1
+    "$php" -r '$d=json_decode(file_get_contents($argv[1]),true);exit(is_array($d)&&isset($d["serverTime"])&&array_key_exists("program",$d)?0:1);' "$probe/body" || return 1
+  else
+    [[ "$status" == 401 || "$status" == 503 ]] || return 1
+    "$php" -r '$d=json_decode(file_get_contents($argv[1]),true);exit(is_array($d)&&isset($d["error"])?0:1);' "$probe/body" || return 1
+  fi
+}
+for attempt in $(seq 1 36); do
+  echo "Production health check $attempt/36"
+  if [[ "$(curl -fsS --max-time 10 -H 'Cache-Control: no-cache' "$url/release.txt?rev=$sha&probe=$attempt" || true)" == "$sha" ]] &&
+     check_release api/antenne public &&
+     check_release api/regie protected; then
     for page in index.html player.html programmes.html regie.html assets/player.js assets/portal.js assets/regie.js; do
-      curl -fsS --max-time 10 "$url/$page" >/dev/null
+      curl -fsS --max-time 10 "$url/$page?rev=$sha" >/dev/null
     done
-    status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$url/api/regie")
-    [[ "$status" == 401 || "$status" == 503 ]] || { echo "Unexpected unauthenticated regie status: $status"; exit 1; }
     for private in composer.json var/app-secret vendor/autoload.php; do
       status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$url/$private")
       [[ "$status" == 403 || "$status" == 404 ]] || { echo "Unexpected HTTP status for private path: $private"; exit 1; }
@@ -85,7 +102,7 @@ for attempt in 1 2 3 4 5; do
     echo "Deployment healthy: $sha"
     exit 0
   fi
-  sleep 3
+  sleep 5
 done
 echo "HTTP health check failed; check document root, TLS and PHP handler"
 for endpoint in release.txt player.html api/antenne; do
