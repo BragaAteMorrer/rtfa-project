@@ -1,1 +1,1 @@
-RTFA — v0.3 — Master Control, rédaction, habillage, journal et timeline
+RTFA — v0.4 — modèles de soirées, duplication, contrôle des creux et édition sécurisée
