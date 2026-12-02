@@ -16,3 +16,8 @@ identity:
     path: /api/identity/{id}
     controller: App\Controller\IdentityController
     methods: [GET]
+
+audience:
+    path: /api/audience
+    controller: App\Controller\AudienceController
+    methods: [POST]
