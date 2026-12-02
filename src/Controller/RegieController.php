@@ -79,7 +79,12 @@ final class RegieController
         try {
             $entries=Schedule::read($var.'/schedule.json');
             $library=$this->library($var.'/library.json');
-            $mode=$this->library($var.'/antenna-mode.json')['mode']??'auto';
+            $control=$this->library($var.'/antenna-mode.json');
+            $mode=$control['mode']??'auto';
+            if($mode==='manual' && ($control['program']['end']??0)<=microtime(true))$mode='auto';
+            $branding=$this->library($var.'/branding.json');
+            $news=$this->library($var.'/newsroom.json');
+            $audit=$this->library($var.'/audit.json');
             $history=$this->library($var.'/schedule-history.json');
             $revision=hash('sha256',json_encode($entries,JSON_THROW_ON_ERROR));
             if($request->isMethod('GET') && $action==='state'){
@@ -89,13 +94,52 @@ final class RegieController
                     if(!preg_match('/^[a-zA-Z0-9_-]+\.webm$/D',$name)||!is_file($path))continue;
                     $files[]=['file'=>$name,'title'=>$library[$name]['title']??$name,'category'=>$library[$name]['category']??'Autre','duration'=>$library[$name]['duration']??null,'bytes'=>filesize($path)];
                 }
-                return $this->response(['csrf'=>$csrf,'revision'=>$revision,'entries'=>$entries,'media'=>$files,'serverTime'=>microtime(true),'uploadLimit'=>ini_get('upload_max_filesize'),'mode'=>$mode,'history'=>array_map(fn($h)=>['id'=>$h['id'],'at'=>$h['at'],'count'=>count($h['entries'])],$history),'storageBytes'=>array_sum(array_column($files,'bytes'))]);
+                return $this->response(['csrf'=>$csrf,'revision'=>$revision,'entries'=>$entries,'media'=>$files,'serverTime'=>microtime(true),'uploadLimit'=>ini_get('upload_max_filesize'),'mode'=>$mode,'history'=>array_map(fn($h)=>['id'=>$h['id'],'at'=>$h['at'],'count'=>count($h['entries'])],$history),'storageBytes'=>array_sum(array_column($files,'bytes')),'branding'=>$branding,'news'=>$news,'audit'=>$audit]);
             }
             if(!$request->isMethod('POST'))return $this->response(['error'=>'Méthode interdite'],405);
+            $record=function(string $event,string $detail)use($var,&$audit):void{
+                array_unshift($audit,['at'=>gmdate('c'),'event'=>$event,'detail'=>$detail]);
+                $this->store($var.'/audit.json',array_slice($audit,0,500));
+            };
+            if($action==='take'){
+                $file=$request->request->get('file','');
+                $title=trim($request->request->get('title',''));
+                $duration=filter_var($request->request->get('duration'),FILTER_VALIDATE_FLOAT);
+                if(!preg_match('/^[a-zA-Z0-9_-]+\.webm$/D',$file)||!is_file($media.'/'.$file)||$title===''||strlen($title)>200||$duration===false||!is_finite($duration)||$duration<=0||$duration>86400)throw new \InvalidArgumentException('Média ou durée invalide');
+                if(!isset($library[$file]['duration'])||$duration>$library[$file]['duration'])throw new \InvalidArgumentException('Durée média non vérifiée ou dépassée');
+                $now=microtime(true);
+                $this->store($var.'/antenna-mode.json',['mode'=>'manual','program'=>['file'=>$file,'title'=>$title,'start'=>$now,'end'=>$now+$duration]]);
+                $record('TAKE',$title);
+                return $this->response(['ok'=>true]);
+            }
+            if($action==='branding'){
+                $name=trim($request->request->get('name',''));
+                $ticker=trim($request->request->get('ticker',''));
+                $logo=trim($request->request->get('logo',''));
+                if(strlen($name)>80||strlen($ticker)>500||strlen($logo)>24)throw new \InvalidArgumentException('Habillage trop long');
+                $this->store($var.'/branding.json',['name'=>$name,'ticker'=>$ticker,'logo'=>$logo]);
+                $record('HABILLAGE','Paramètres publiés');
+                return $this->response(['ok'=>true]);
+            }
+            if($action==='news-save'){
+                $id=$request->request->get('id','');
+                $title=trim($request->request->get('title',''));
+                $script=$request->request->get('script','');
+                $kind=$request->request->get('kind','JT');
+                $status=$request->request->get('status','draft');
+                if($title===''||strlen($title)>200||strlen($script)>50000||!in_array($kind,['JT','Météo du Front','Communiqué','Reportage'],true)||!in_array($status,['draft','review','approved','archived'],true))throw new \InvalidArgumentException('Sujet invalide');
+                if($id===''){if(count($news)>=1000)throw new \InvalidArgumentException('Limite de sujets atteinte');$id=bin2hex(random_bytes(12));}
+                elseif(!isset($news[$id]))throw new \InvalidArgumentException('Sujet inconnu');
+                $news[$id]=['id'=>$id,'title'=>$title,'script'=>$script,'kind'=>$kind,'status'=>$status,'updated'=>gmdate('c')];
+                $this->store($var.'/newsroom.json',$news);
+                $record('RÉDACTION',$title.' / '.$status);
+                return $this->response(['ok'=>true,'id'=>$id]);
+            }
             if($action==='mode'){
                 $nextMode=$request->request->get('mode','');
                 if(!in_array($nextMode,['auto','mire'],true))throw new \InvalidArgumentException('Mode invalide');
                 $this->store($var.'/antenna-mode.json',['mode'=>$nextMode,'at'=>gmdate('c')]);
+                $record('MODE',$nextMode);
                 return $this->response(['ok'=>true]);
             }
             if($action==='history'){
@@ -116,12 +160,14 @@ final class RegieController
                     array_unshift($history,['id'=>bin2hex(random_bytes(12)),'at'=>gmdate('c'),'entries'=>$entries]);
                     $this->store($var.'/schedule-history.json',array_slice($history,0,20));
                     Schedule::save($var.'/schedule.json',$next);
+                    $record('CONDUCTEUR',count($next).' programmes');
                 }
                 return $this->response(['ok'=>true]);
             }
             if($action==='delete'){
                 $name=$request->request->get('file','');
                 if(!preg_match('/^[a-zA-Z0-9_-]+\.webm$/D',$name)||!is_file($media.'/'.$name))throw new \InvalidArgumentException('Média inconnu');
+                if($mode==='manual'&&($control['program']['file']??null)===$name)throw new \InvalidArgumentException('Média en diffusion');
                 foreach($entries as $e)if($e['file']===$name)throw new \InvalidArgumentException('Média référencé dans le conducteur');
                 foreach($history as $h)foreach($h['entries'] as $e)if($e['file']===$name)throw new \InvalidArgumentException('Média conservé par une version historique');
                 if(!unlink($media.'/'.$name))throw new \RuntimeException('Suppression impossible');
