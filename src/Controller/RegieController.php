@@ -85,6 +85,7 @@ final class RegieController
             $branding=$this->library($var.'/branding.json');
             $news=$this->library($var.'/newsroom.json');
             $audit=$this->library($var.'/audit.json');
+            $templates=$this->library($var.'/templates.json');
             $history=$this->library($var.'/schedule-history.json');
             $revision=hash('sha256',json_encode($entries,JSON_THROW_ON_ERROR));
             if($request->isMethod('GET') && $action==='state'){
@@ -94,13 +95,41 @@ final class RegieController
                     if(!preg_match('/^[a-zA-Z0-9_-]+\.webm$/D',$name)||!is_file($path))continue;
                     $files[]=['file'=>$name,'title'=>$library[$name]['title']??$name,'category'=>$library[$name]['category']??'Autre','duration'=>$library[$name]['duration']??null,'bytes'=>filesize($path)];
                 }
-                return $this->response(['csrf'=>$csrf,'revision'=>$revision,'entries'=>$entries,'media'=>$files,'serverTime'=>microtime(true),'uploadLimit'=>ini_get('upload_max_filesize'),'mode'=>$mode,'history'=>array_map(fn($h)=>['id'=>$h['id'],'at'=>$h['at'],'count'=>count($h['entries'])],$history),'storageBytes'=>array_sum(array_column($files,'bytes')),'branding'=>$branding,'news'=>$news,'audit'=>$audit]);
+                return $this->response(['csrf'=>$csrf,'revision'=>$revision,'entries'=>$entries,'media'=>$files,'serverTime'=>microtime(true),'uploadLimit'=>ini_get('upload_max_filesize'),'mode'=>$mode,'history'=>array_map(fn($h)=>['id'=>$h['id'],'at'=>$h['at'],'count'=>count($h['entries'])],$history),'storageBytes'=>array_sum(array_column($files,'bytes')),'branding'=>$branding,'news'=>$news,'audit'=>$audit,'templates'=>array_values($templates)]);
             }
             if(!$request->isMethod('POST'))return $this->response(['error'=>'Méthode interdite'],405);
             $record=function(string $event,string $detail)use($var,&$audit):void{
                 array_unshift($audit,['at'=>gmdate('c'),'event'=>$event,'detail'=>$detail]);
                 $this->store($var.'/audit.json',array_slice($audit,0,500));
             };
+            if($action==='template-save'){
+                $body=json_decode($request->getContent(),true,512,JSON_THROW_ON_ERROR);
+                $name=trim($body['name']??'');
+                if($name===''||strlen($name)>100||!is_array($body['entries']??null)||!array_is_list($body['entries'])||count($body['entries'])<1||count($body['entries'])>500||count($templates)>=100)throw new \InvalidArgumentException('Modèle invalide ou limite atteinte');
+                $items=Schedule::validate($body['entries']);
+                $origin=strtotime($items[0]['start']);
+                $relative=[];
+                foreach($items as $item){
+                    if(!is_file($media.'/'.$item['file']))throw new \InvalidArgumentException('Média absent');
+                    if(isset($library[$item['file']]['duration'])&&$item['duration']>$library[$item['file']]['duration']+0.5)throw new \InvalidArgumentException('Durée média dépassée');
+                    $offset=strtotime($item['start'])-$origin;
+                    if($offset+$item['duration']>86400)throw new \InvalidArgumentException('Un modèle est limité à 24 heures');
+                    $relative[]=['file'=>$item['file'],'title'=>$item['title'],'duration'=>$item['duration'],'offset'=>$offset];
+                }
+                $id=bin2hex(random_bytes(12));
+                $templates[$id]=['id'=>$id,'name'=>$name,'entries'=>$relative,'created'=>gmdate('c')];
+                $this->store($var.'/templates.json',$templates);
+                $record('MODÈLE',$name);
+                return $this->response(['ok'=>true,'id'=>$id]);
+            }
+            if($action==='template-delete'){
+                $id=$request->request->get('id','');
+                if(!isset($templates[$id]))throw new \InvalidArgumentException('Modèle inconnu');
+                $name=$templates[$id]['name'];unset($templates[$id]);
+                $this->store($var.'/templates.json',$templates);
+                $record('MODÈLE SUPPRIMÉ',$name);
+                return $this->response(['ok'=>true]);
+            }
             if($action==='take'){
                 $file=$request->request->get('file','');
                 $title=trim($request->request->get('title',''));
@@ -170,6 +199,7 @@ final class RegieController
                 if($mode==='manual'&&($control['program']['file']??null)===$name)throw new \InvalidArgumentException('Média en diffusion');
                 foreach($entries as $e)if($e['file']===$name)throw new \InvalidArgumentException('Média référencé dans le conducteur');
                 foreach($history as $h)foreach($h['entries'] as $e)if($e['file']===$name)throw new \InvalidArgumentException('Média conservé par une version historique');
+                foreach($templates as $template)foreach($template['entries'] as $e)if($e['file']===$name)throw new \InvalidArgumentException('Média référencé dans un modèle');
                 if(!unlink($media.'/'.$name))throw new \RuntimeException('Suppression impossible');
                 unset($library[$name]);$this->store($var.'/library.json',$library);
                 return $this->response(['ok'=>true]);
@@ -194,6 +224,7 @@ final class RegieController
                 }
                 $library[$name]=['title'=>$title,'category'=>$category,'duration'=>$duration];
                 $this->store($var.'/library.json',$library);
+                $record($action==='upload'?'IMPORT MÉDIA':'MÉTADONNÉES',$title);
                 return $this->response(['ok'=>true,'file'=>$name]);
             }
             return $this->response(['error'=>'Action inconnue'],404);
