@@ -1,1 +1,1 @@
-RTFA — v0.5 — imports segmentés, reprise et conversion locale Windows
+RTFA — v0.6 — habillage graphique, logos et mires personnalisables
