@@ -48,14 +48,14 @@ function renderMedia(){
   for(const m of media.filter(m=>(m.title+' '+m.category+' '+m.file).toLowerCase().includes(term))){
     const tr=document.createElement('tr');cell(tr,m.title);cell(tr,m.category);cell(tr,duration(m.duration));cell(tr,(m.bytes/1048576).toFixed(1)+' Mio');const td=cell(tr,'');
     td.append(button('Voir',()=>{const v=$('preview');v.hidden=false;v.src='/media/'+encodeURIComponent(m.file);v.play().catch(()=>{});}),button('Métadonnées',()=>{const f=$('metadata');f.hidden=false;for(const k of ['file','title','category','duration'])f.elements.namedItem(k).value=m[k]??'';}));
-    $('mediaList').append(tr);
+    td.append(button('Supprimer',()=>run(async()=>{if(!confirm('Supprimer définitivement ce média ?'))return;await api('delete',{method:'POST',body:new URLSearchParams({file:m.file})});await load({keepDraft:dirty});notify('Média supprimé');})));$('mediaList').append(tr);
   }
 }
 async function load({keepDraft=false}={}){
   const data=await api('state');csrf=data.csrf;media=data.media;
   if(!keepDraft){entries=data.entries;revision=data.revision;setDirty(false);}
   clockDelta=data.serverTime*1000-Date.now();$('limit').textContent='Limite PHP : '+data.uploadLimit;
-  showWorkspace();renderMedia();renderEntries();
+  showWorkspace();renderMedia();renderEntries();renderOperations(data);
 }
 async function run(fn){if(pending)return;pending=true;$('publish').disabled=true;try{await fn();}catch(e){notify(e.message,true);}finally{pending=false;$('publish').disabled=!dirty;}}
 $('loginForm').addEventListener('submit',e=>{e.preventDefault();run(async()=>{const f=e.currentTarget||$('loginForm');await api('login',{method:'POST',body:new FormData(f)});f.reset();await load();notify('Régie ouverte');});});
@@ -84,13 +84,28 @@ $('upload').onsubmit=e=>{e.preventDefault();run(async()=>{
 });};
 $('metadata').onsubmit=e=>{e.preventDefault();run(async()=>{await api('metadata',{method:'POST',body:new FormData($('metadata'))});$('metadata').hidden=true;await load({keepDraft:dirty});notify('Métadonnées enregistrées');});};
 $('cancelEdit').onclick=()=>$('metadata').hidden=true;
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(n=>n.classList.toggle('selected',n===b));document.querySelectorAll('.tab').forEach(s=>s.hidden=s.id!==b.dataset.tab);if(b.dataset.tab==='monitor'&&!$('monitorFrame').getAttribute('src'))$('monitorFrame').src='/player.html';});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(n=>n.classList.toggle('selected',n===b));document.querySelectorAll('.tab').forEach(s=>s.hidden=s.id!==b.dataset.tab);if(b.dataset.tab==='monitor'&&!$('monitorFrame').getAttribute('src'))$('monitorFrame').src='/player.html?embed=1';});
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
 async function monitor(){
-  try{const r=await fetch('/api/antenne',{cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();clockDelta=d.serverTime*1000-Date.now();const p=d.program;$('onair').textContent=p?'● EN DIFFUSION':'● HORS ANTENNE';$('onair').classList.toggle('active',!!p);$('current').textContent=p?p.title:'Mire';
+  try{const r=await fetch('/api/antenne',{cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();clockDelta=d.serverTime*1000-Date.now();const p=d.program;$('onair').textContent=p?'● EN DIFFUSION':d.mode==='mire'?'● MIRE FORCÉE':'● HORS ANTENNE';$('onair').classList.toggle('active',!!p);$('current').textContent=p?p.title:'Mire';
   const g=await fetch('/api/programmes',{cache:'no-store'});if(g.ok){const q=await g.json();const n=q.programmes.find(e=>Date.parse(e.start)>Date.now()+clockDelta);$('next').textContent=n?n.title+' · '+clockFmt.format(new Date(n.start)):'—';}
   }catch{$('onair').textContent='● ANTENNE INDISPONIBLE';$('onair').classList.remove('active');}
 }
 setInterval(()=>$('clock').textContent=clockFmt.format(new Date(Date.now()+clockDelta)),250);
 setInterval(monitor,10000);monitor();
 load().catch(e=>{showLogin();if(e.message!=='Connexion requise')notify(e.message,true);});
+
+function renderOperations(data){
+  $('modeState').textContent=data.mode==='mire'?'Mode : mire forcée':'Mode : programmation automatique';
+  $('forceMire').disabled=data.mode==='mire';$('resumeAuto').disabled=data.mode!=='mire';
+  $('storageState').textContent=(data.storageBytes/1073741824).toFixed(2)+' Gio de vidéos · '+media.length+' médias';
+  const list=$('historyList');list.replaceChildren();
+  for(const h of data.history){
+    const row=document.createElement('div');row.className='historyRow';const label=document.createElement('span');label.textContent=dateFmt.format(new Date(h.at))+' · '+h.count+' programmes';
+    row.append(label,button('Charger le brouillon',()=>run(async()=>{if(dirty&&!confirm('Remplacer le brouillon actuel ?'))return;const result=await api('history',{method:'POST',body:new URLSearchParams({id:h.id})});entries=result.entries;revision=result.revision;setDirty(true);renderEntries();document.querySelector('[data-tab="schedule"]').click();notify('Version historique chargée, non publiée');})));list.append(row);
+  }
+  if(!data.history.length)list.textContent='Aucune version précédente.';
+}
+for(const [id,mode,msg] of [['forceMire','mire','Interrompre la diffusion et afficher la mire ?'],['resumeAuto','auto','Reprendre le conducteur à son horaire réel ?']]){
+  $(id).onclick=()=>run(async()=>{if(!confirm(msg))return;await api('mode',{method:'POST',body:new URLSearchParams({mode})});await load({keepDraft:dirty});await monitor();notify('Mode antenne mis à jour');});
+}
