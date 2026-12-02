@@ -15,7 +15,7 @@ cleanup() {
     cat "$log"
   fi
   rm -f "$log"
-  rm -rf "$work" var/sessions var/regie-password var/regie.lock var/login.lock var/login-attempts.json var/library.json var/schedule.json var/schedule-history.json var/antenna-mode.json var/branding.json var/newsroom.json var/audit.json public/media
+  rm -rf "$work" var/sessions var/regie-password var/regie.lock var/login.lock var/login-attempts.json var/library.json var/schedule.json var/schedule-history.json var/antenna-mode.json var/branding.json var/newsroom.json var/audit.json var/templates.json public/media
   exit "$code"
 }
 trap cleanup EXIT
@@ -60,6 +60,14 @@ curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf"
 curl -fsS -b "$work/cookies" "$base/api/regie" | php -r '$d=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR);exit(count($d["news"])===1&&count($d["audit"])>=3?0:1);'
 curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d mode=auto "$base/api/regie?action=mode" >/dev/null
 echo "Manual playout, branding, newsroom and audit tests OK"
+php -r '$d=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR);echo json_encode(["name"=>"Soiree type","entries"=>$d["entries"]]);' "$work/schedule" > "$work/template"
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' --data-binary @"$work/template" "$base/api/regie?action=template-save" > "$work/template-result"
+template_id=$(php -r '$d=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR);echo $d["id"];' "$work/template-result")
+curl -fsS -b "$work/cookies" "$base/api/regie" | php -r '$d=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR);exit(count($d["templates"])===1&&$d["templates"][0]["entries"][0]["offset"]===0?0:1);'
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d "id=$template_id" "$base/api/regie?action=template-delete" >/dev/null
+curl -fsS -b "$work/cookies" "$base/api/regie" | php -r '$d=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR);exit(count($d["templates"])===0?0:1);'
+echo "Reusable template tests OK"
+
 curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -X POST "$base/api/regie?action=logout" >/dev/null
 [[ "$(curl -sS -o /dev/null -w '%{http_code}' -b "$work/cookies" "$base/api/regie")" == 401 ]]
 echo "Regie authentication, CSRF, revision and on-air tests OK"
