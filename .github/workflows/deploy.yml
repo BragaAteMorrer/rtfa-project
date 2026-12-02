@@ -1,6 +1,10 @@
 name: Deploy RTFA to o2switch
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/trigger.txt'
 permissions:
   contents: read
 concurrency:
