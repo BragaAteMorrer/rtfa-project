@@ -30,6 +30,7 @@ jobs:
           composer validate
           composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
           find src config public tests tools -name '*.php' -print0 | xargs -0 -n1 php -l
+          find public/assets -name '*.js' -print0 | xargs -0 -n1 node --check
           php tests/schedule.php
           bash -n deploy/o2switch.sh
           bash tests/http-smoke.sh
