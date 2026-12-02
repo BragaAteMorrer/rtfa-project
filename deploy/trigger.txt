@@ -1,1 +1,1 @@
-RTFA — v0.2.1 — validation du processus PHP et reprise après cache de liens symboliques
+RTFA — v0.2.2 — point d’entrée PHP unique par livraison, contrôle de version strict
