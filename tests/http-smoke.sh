@@ -15,7 +15,7 @@ cleanup() {
     cat "$log"
   fi
   rm -f "$log"
-  rm -rf "$work" var/sessions var/regie-password var/regie.lock var/login.lock var/login-attempts.json var/library.json var/schedule.json var/schedule-history.json var/antenna-mode.json var/branding.json var/newsroom.json var/audit.json var/templates.json var/uploads public/media
+  rm -rf "$work" var/sessions var/regie-password var/regie.lock var/login.lock var/login-attempts.json var/library.json var/schedule.json var/schedule-history.json var/antenna-mode.json var/branding.json var/newsroom.json var/audit.json var/templates.json var/uploads var/identity public/media
   exit "$code"
 }
 trap cleanup EXIT
@@ -79,6 +79,18 @@ curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf"
 curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d "id=$upload_id" "$base/api/regie?action=upload-finish" >/dev/null
 cmp "$work/chunk" "public/media/$upload_id.webm"
 echo "Segmented upload tests OK"
+
+printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII=' | base64 -d > "$work/logo.png"
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -F name=RTFA -F logo=1 -F position=top-left -F width=15 -F "logoImage=@$work/logo.png" "$base/api/regie?action=branding" >/dev/null
+curl -fsS "$base/api/antenne" > "$work/identity"
+image_id=$(php -r '$d=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR);if($d["branding"]["position"]!=="top-left"||$d["branding"]["width"]!==15)exit(1);echo $d["branding"]["logoImage"];' "$work/identity")
+curl -fsS "$base/api/identity/$image_id" > "$work/received.png"
+cmp "$work/logo.png" "$work/received.png"
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' "$base/api/identity/00000000000000000000000000000000.png")" == 404 ]]
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d 'name=RTFA&logo=1&remove_logoImage=1' "$base/api/regie?action=branding" >/dev/null
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' "$base/api/identity/$image_id")" == 404 ]]
+echo "Identity upload, public serving and removal tests OK"
+
 
 
 curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -X POST "$base/api/regie?action=logout" >/dev/null
