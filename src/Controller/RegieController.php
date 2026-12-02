@@ -27,6 +27,27 @@ final class RegieController
         return is_file($path) ? json_decode(file_get_contents($path),true,512,JSON_THROW_ON_ERROR) : [];
     }
 
+    private const ROLES=['director','programmer','operator','editor','journalist','technician','observer'];
+    private const RIGHTS=[
+        'director'=>['*'],
+        'programmer'=>['schedule','history','template-save','template-delete'],
+        'operator'=>['take','mode'],
+        'editor'=>['news-save'],
+        'journalist'=>['news-save'],
+        'technician'=>['upload','metadata','delete','upload-begin','upload-chunk','upload-status','upload-finish','upload-cancel','branding'],
+        'observer'=>[],
+    ];
+    private function identity(string $var,string $username): ?array
+    {
+        if($username==='')return ['username'=>'','name'=>'Administration principale','role'=>'director','hash'=>trim(file_get_contents($var.'/regie-password'))];
+        $users=$this->library($var.'/accounts.json');
+        $u=$users[$username]??null;
+        return is_array($u)&&($u['enabled']??false)&&in_array($u['role']??'',self::ROLES,true)?$u:null;
+    }
+    private function stamp(array $u): string
+    {
+        return hash('sha256',json_encode([$u['username'],$u['hash'],$u['role'],$u['name']],JSON_THROW_ON_ERROR));
+    }
     public function __invoke(Request $request): JsonResponse
     {
         $root=dirname(__DIR__,2);
@@ -53,21 +74,28 @@ final class RegieController
                 $attempts=array_values(array_filter($attempts,fn($t)=>is_int($t)&&$t>$now-300));
                 if(count($attempts)>=10) return $this->response(['error'=>'Trop de tentatives. Réessayer dans cinq minutes.'],429);
                 $password=$request->request->get('password','');
-                if(!is_string($password)||strlen($password)>72||!password_verify($password,trim(file_get_contents($auth)))){
+                $username=strtolower(trim($request->request->get('username','')));
+                $user=$this->identity($var,$username);
+                $hash=$user['hash']??'$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.';
+                $valid=strlen($password)<=72&&password_verify($password,$hash);
+                if(!$user||!$valid){
                     $attempts[]=$now;$this->store($var.'/login-attempts.json',$attempts);
                     return $this->response(['error'=>'Identifiants invalides'],401);
                 }
                 $this->store($var.'/login-attempts.json',[]);
                 session_regenerate_id(true);
-                $_SESSION=['auth'=>hash_file('sha256',$auth),'csrf'=>bin2hex(random_bytes(32)),'seen'=>$now];
+                $_SESSION=['auth'=>$this->stamp($user),'username'=>$username,'csrf'=>bin2hex(random_bytes(32)),'seen'=>$now];
                 return $this->response(['ok'=>true,'csrf'=>$_SESSION['csrf']]);
             } finally { flock($lock,LOCK_UN);fclose($lock); }
         }
-        if(!isset($_SESSION['auth'],$_SESSION['seen']) || !hash_equals(hash_file('sha256',$auth),$_SESSION['auth']) || time()-$_SESSION['seen']>7200){
+        $user=$this->identity($var,$_SESSION['username']??'');
+        $legacy=isset($_SESSION['auth'])&&!isset($_SESSION['username'])&&hash_equals(hash_file('sha256',$auth),$_SESSION['auth']);
+        if(!$user||!isset($_SESSION['auth'],$_SESSION['seen']) || (!$legacy&&!hash_equals($this->stamp($user),$_SESSION['auth'])) || time()-$_SESSION['seen']>7200){
             $_SESSION=[];
             return $this->response(['error'=>'Connexion requise'],401);
         }
         $_SESSION['seen']=time();
+        $role=$user['role'];$rights=self::RIGHTS[$role];
         if($request->isMethod('POST') && !hash_equals($_SESSION['csrf'],$request->headers->get('X-CSRF-Token',''))) return $this->response(['error'=>'Jeton de sécurité invalide'],403);
         if($request->isMethod('POST') && $action==='logout'){
             $_SESSION=[];session_destroy();return $this->response(['ok'=>true]);
@@ -77,6 +105,11 @@ final class RegieController
         $lock=fopen($var.'/regie.lock','c+');
         if(!$lock||!flock($lock,LOCK_EX)) return $this->response(['error'=>'Stockage indisponible'],503);
         try {
+            // Revalidate after taking the mutation lock to prevent stale privileges.
+            $fresh=$this->identity($var,$user['username']);
+            if(!$fresh||!hash_equals($this->stamp($fresh),$this->stamp($user)))return $this->response(['error'=>'Session révoquée'],401);
+            if($request->isMethod('POST')&&!in_array('*',$rights,true)&&!in_array($action,$rights,true)&&$action!=='password')return $this->response(['error'=>'Permission insuffisante'],403);
+            $accounts=$this->library($var.'/accounts.json');
             $entries=Schedule::read($var.'/schedule.json');
             $library=$this->library($var.'/library.json');
             $control=$this->library($var.'/antenna-mode.json');
@@ -95,13 +128,37 @@ final class RegieController
                     if(!preg_match('/^[a-zA-Z0-9_-]+\.webm$/D',$name)||!is_file($path))continue;
                     $files[]=['file'=>$name,'title'=>$library[$name]['title']??$name,'category'=>$library[$name]['category']??'Autre','duration'=>$library[$name]['duration']??null,'bytes'=>filesize($path)];
                 }
-                return $this->response(['csrf'=>$csrf,'revision'=>$revision,'entries'=>$entries,'media'=>$files,'serverTime'=>microtime(true),'uploadLimit'=>ini_get('upload_max_filesize'),'mode'=>$mode,'history'=>array_map(fn($h)=>['id'=>$h['id'],'at'=>$h['at'],'count'=>count($h['entries'])],$history),'storageBytes'=>array_sum(array_column($files,'bytes')),'branding'=>$branding,'news'=>$news,'audit'=>$audit,'templates'=>array_values($templates)]);
+                return $this->response(['csrf'=>$csrf,'revision'=>$revision,'entries'=>$entries,'media'=>$files,'serverTime'=>microtime(true),'uploadLimit'=>ini_get('upload_max_filesize'),'mode'=>$mode,'history'=>array_map(fn($h)=>['id'=>$h['id'],'at'=>$h['at'],'count'=>count($h['entries'])],$history),'storageBytes'=>array_sum(array_column($files,'bytes')),'branding'=>$branding,'news'=>in_array($role,['director','editor','journalist'],true)?$news:[],'audit'=>$role==='director'?$audit:[],'templates'=>array_values($templates),'user'=>['username'=>$user['username'],'name'=>$user['name'],'role'=>$role,'rights'=>$rights],'accounts'=>$role==='director'?array_values(array_map(fn($u)=>array_intersect_key($u,array_flip(['username','name','role','enabled'])),$accounts)):[]]);
             }
             if(!$request->isMethod('POST'))return $this->response(['error'=>'Méthode interdite'],405);
-            $record=function(string $event,string $detail)use($var,&$audit):void{
-                array_unshift($audit,['at'=>gmdate('c'),'event'=>$event,'detail'=>$detail]);
+            $record=function(string $event,string $detail)use($var,&$audit,$user):void{
+                array_unshift($audit,['at'=>gmdate('c'),'event'=>$event,'detail'=>$detail,'actor'=>$user['username']?:'root']);
                 $this->store($var.'/audit.json',array_slice($audit,0,500));
             };
+            if($action==='account-save'){
+                $username=strtolower(trim($request->request->get('username','')));
+                $name=trim($request->request->get('name',''));
+                $newRole=$request->request->get('role','');
+                $password=$request->request->get('password','');
+                $enabled=$request->request->get('enabled','0')==='1';
+                if(!preg_match('/^[a-z0-9][a-z0-9_.-]{2,39}$/D',$username)||$name===''||strlen($name)>100||!in_array($newRole,self::ROLES,true)||($password!==''&&(strlen($password)<14||strlen($password)>72)))throw new \InvalidArgumentException('Compte invalide (mot de passe de 14 à 72 octets)');
+                $existing=$accounts[$username]??null;
+                if(!$existing&&($password===''||count($accounts)>=100))throw new \InvalidArgumentException('Mot de passe obligatoire ou limite atteinte');
+                if($username===$user['username']&&(!$enabled||$newRole!==$role))throw new \InvalidArgumentException('Impossible de retirer ses propres droits');
+                $accounts[$username]=['username'=>$username,'name'=>$name,'role'=>$newRole,'enabled'=>$enabled,'hash'=>$password!==''?password_hash($password,PASSWORD_DEFAULT):$existing['hash']];
+                $this->store($var.'/accounts.json',$accounts);
+                $record('COMPTE',$username.' / '.$newRole);
+                return $this->response(['ok'=>true]);
+            }
+            if($action==='password'){
+                if($user['username']==='')throw new \InvalidArgumentException('Utiliser le terminal pour le compte principal');
+                $old=$request->request->get('old','');$password=$request->request->get('password','');
+                if(!password_verify($old,$user['hash'])||strlen($password)<14||strlen($password)>72)throw new \InvalidArgumentException('Mot de passe actuel incorrect ou nouveau mot de passe invalide');
+                $accounts[$user['username']]['hash']=password_hash($password,PASSWORD_DEFAULT);
+                $this->store($var.'/accounts.json',$accounts);
+                $record('MOT DE PASSE','Modifié');
+                return $this->response(['ok'=>true]);
+            }
             if($action==='template-save'){
                 $body=json_decode($request->getContent(),true,512,JSON_THROW_ON_ERROR);
                 $name=trim($body['name']??'');
@@ -237,9 +294,10 @@ final class RegieController
                 $kind=$request->request->get('kind','JT');
                 $status=$request->request->get('status','draft');
                 if($title===''||strlen($title)>200||strlen($script)>50000||!in_array($kind,['JT','Météo du Front','Communiqué','Reportage'],true)||!in_array($status,['draft','review','approved','archived'],true))throw new \InvalidArgumentException('Sujet invalide');
+                if($role==='journalist'&&(!in_array($status,['draft','review'],true)||($id!==''&&(!in_array($news[$id]['status']??'',['draft','review'],true)||($news[$id]['author']??'')!==$user['username']))))return $this->response(['error'=>'Validation réservée à la rédaction en chef ou sujet non attribué'],403);
                 if($id===''){if(count($news)>=1000)throw new \InvalidArgumentException('Limite de sujets atteinte');$id=bin2hex(random_bytes(12));}
                 elseif(!isset($news[$id]))throw new \InvalidArgumentException('Sujet inconnu');
-                $news[$id]=['id'=>$id,'title'=>$title,'script'=>$script,'kind'=>$kind,'status'=>$status,'updated'=>gmdate('c')];
+                $news[$id]=['id'=>$id,'title'=>$title,'script'=>$script,'kind'=>$kind,'status'=>$status,'author'=>$news[$id]['author']??$user['username'],'updated'=>gmdate('c')];
                 $this->store($var.'/newsroom.json',$news);
                 $record('RÉDACTION',$title.' / '.$status);
                 return $this->response(['ok'=>true,'id'=>$id]);
