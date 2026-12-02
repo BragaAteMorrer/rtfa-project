@@ -69,7 +69,7 @@ printf '%s\n' "$sha" > "$release/public/release.txt"
 chmod 644 "$release/public/release.txt"
 # A different script filename on every deployment avoids stale LSAPI/OPcache
 # entries keyed by the unchanged current/public/index.php pathname.
-entry="rtfa-${sha}-$.php"
+entry="rtfa-$(basename "$release").php"
 cp "$release/public/index.php" "$release/public/$entry"
 chmod 644 "$release/public/$entry"
 sed -i "s@RewriteRule \^ index\.php \[L\]@RewriteRule ^ $entry [L]@" "$release/public/.htaccess"
