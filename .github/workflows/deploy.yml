@@ -44,7 +44,10 @@ jobs:
           dir=$(mktemp -d)
           trap 'rm -rf "$dir"' EXIT
           if [[ "$SSH_PRIVATE_KEY" == base64:* ]]; then
-            printf '%s' "${SSH_PRIVATE_KEY#base64:}" | base64 --decode > "$dir/key"
+            if ! printf '%s' "${SSH_PRIVATE_KEY#base64:}" | tr -d '[:space:]' | base64 --decode > "$dir/key"; then
+              echo "::error::Invalid base64 SSH secret; copy the entire encoded value without shell prompt or other text"
+              exit 1
+            fi
           else
             printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$dir/key"
           fi
@@ -97,7 +100,10 @@ jobs:
           dir=$(mktemp -d)
           trap 'rm -rf "$dir"' EXIT
           if [[ "$SSH_PRIVATE_KEY" == base64:* ]]; then
-            printf '%s' "${SSH_PRIVATE_KEY#base64:}" | base64 --decode > "$dir/key"
+            if ! printf '%s' "${SSH_PRIVATE_KEY#base64:}" | tr -d '[:space:]' | base64 --decode > "$dir/key"; then
+              echo "::error::Invalid base64 SSH secret; copy the entire encoded value without shell prompt or other text"
+              exit 1
+            fi
           else
             printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$dir/key"
           fi
