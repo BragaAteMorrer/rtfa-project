@@ -79,9 +79,37 @@ $('upload').elements.namedItem('media').onchange=e=>{
   const file=e.target.files[0];if(!file)return;const f=$('upload');if(!f.elements.namedItem('title').value)f.elements.namedItem('title').value=file.name.replace(/\.webm$/i,'');
   const v=document.createElement('video');v.preload='metadata';const url=URL.createObjectURL(file);v.onloadedmetadata=()=>{if(Number.isFinite(v.duration))f.elements.namedItem('duration').value=Math.floor(v.duration*10)/10;URL.revokeObjectURL(url);};v.onerror=()=>URL.revokeObjectURL(url);v.src=url;
 };
+
+let activeUpload=null,stopUpload=false;
+$('uploadCancel').onclick=()=>{stopUpload=true;};
+function uploadPost(action,fields){return api(action,{method:'POST',body:fields instanceof FormData?fields:new URLSearchParams(fields)});}
 $('upload').onsubmit=e=>{e.preventDefault();run(async()=>{
-  const f=$('upload'),p=$('progress');p.hidden=false;p.value=0;
-  try{await new Promise((resolve,reject)=>{const x=new XMLHttpRequest();x.open('POST','/api/regie?action=upload');x.setRequestHeader('X-CSRF-Token',csrf);x.setRequestHeader('X-RTFA-Request','regie');x.upload.onprogress=e=>{if(e.lengthComputable)p.value=e.loaded/e.total*100;};x.onload=()=>{let data;try{data=JSON.parse(x.responseText);}catch{data={error:'Envoi refusé (HTTP '+x.status+')'};}if(x.status===401)showLogin();if(x.status>=200&&x.status<300)resolve(data);else reject(Error(data.error||'Envoi refusé'));};x.onerror=()=>reject(Error('Connexion interrompue'));x.send(new FormData(f));});f.reset();await load({keepDraft:dirty});notify('Média importé');}finally{p.hidden=true;}
+ const f=$('upload'),p=$('progress'),file=f.elements.namedItem('media').files[0];
+ if(!file||file.size<4||file.size>1073741824)throw Error('Choisir un fichier WebM de 1 Gio maximum');
+ // Fingerprint the selected file before using a locally stored resume token.
+ const sample=await file.slice(0,65536).arrayBuffer(),tail=await file.slice(Math.max(0,file.size-65536)).arrayBuffer();
+ const signature=new Uint8Array(sample.byteLength+tail.byteLength);signature.set(new Uint8Array(sample));signature.set(new Uint8Array(tail),sample.byteLength);
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',signature)),n=>n.toString(16).padStart(2,'0')).join('');
+ const key='rtfa-upload:'+file.size+':'+hash;
+ const fields={title:f.elements.namedItem('title').value,category:f.elements.namedItem('category').value,duration:f.elements.namedItem('duration').value,size:String(file.size)};
+ let saved=null;try{saved=JSON.parse(localStorage.getItem(key));}catch{}
+ stopUpload=false;p.hidden=false;p.value=0;$('uploadCancel').hidden=false;
+ try{
+  let state;
+  if(saved&&saved.id&&JSON.stringify(saved.fields)===JSON.stringify(fields)){
+   try{state=await uploadPost('upload-status',{id:saved.id});if(state.size!==file.size)throw Error('Taille différente');activeUpload=saved.id;}catch{activeUpload=null;}
+  }
+  if(!activeUpload){const d=await uploadPost('upload-begin',fields);activeUpload=d.id;state=d;try{localStorage.setItem(key,JSON.stringify({id:d.id,fields}));}catch{}}
+  let offset=state.offset;
+  while(offset<file.size&&!stopUpload){
+   const form=new FormData();form.set('id',activeUpload);form.set('offset',String(offset));form.set('chunk',file.slice(offset,offset+524288),'chunk.bin');
+   try{const d=await uploadPost('upload-chunk',form);offset=d.offset;}
+   catch(err){if(!authenticated)throw err;const d=await uploadPost('upload-status',{id:activeUpload});if(d.offset<=offset)throw err;offset=d.offset;}
+   p.value=100*offset/file.size;$('uploadStatus').textContent=(offset/1048576).toFixed(1)+' / '+(file.size/1048576).toFixed(1)+' Mio';
+  }
+  if(stopUpload){notify('Import suspendu : sélectionner le même fichier et les mêmes métadonnées pour reprendre.');return;}
+  await uploadPost('upload-finish',{id:activeUpload});try{localStorage.removeItem(key);}catch{}f.reset();await load({keepDraft:dirty||!!editing});notify('Média importé');
+ }finally{activeUpload=null;p.hidden=true;$('uploadCancel').hidden=true;}
 });};
 $('metadata').onsubmit=e=>{e.preventDefault();run(async()=>{await api('metadata',{method:'POST',body:new FormData($('metadata'))});$('metadata').hidden=true;await load({keepDraft:dirty});notify('Métadonnées enregistrées');});};
 $('cancelEdit').onclick=()=>$('metadata').hidden=true;
