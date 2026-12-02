@@ -1,0 +1,96 @@
+'use strict';
+const $=id=>document.getElementById(id);
+const categories=['JT','Météo du Front','Émission','Publicité','Jingle','Bande-annonce','Documentaire','Autre'];
+const zone='Europe/Paris';
+const dateFmt=new Intl.DateTimeFormat('fr-FR',{timeZone:zone,dateStyle:'short',timeStyle:'medium'});
+const clockFmt=new Intl.DateTimeFormat('fr-FR',{timeZone:zone,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const isoFmt=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+let csrf='',revision='',entries=[],media=[],dirty=false,authenticated=false,noticeTimer,clockDelta=0,pending=false;
+function localInput(date){const p=Object.fromEntries(isoFmt.formatToParts(date).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute+':'+p.second;}
+function parisInstant(value){
+  const wanted=value.length===16?value+':00':value;
+  const naive=Date.parse(wanted+'Z');if(!Number.isFinite(naive))throw Error('Date invalide');
+  const matches=[-2,-1,0,1,2].map(h=>naive+h*3600000).filter(t=>localInput(new Date(t))===wanted);
+  if(matches.length!==1)throw Error(matches.length?'Heure ambiguë lors du changement d’heure : choisir une autre heure.':'Cette heure locale n’existe pas à Paris.');
+  return new Date(matches[0]).toISOString();
+}
+function duration(s){if(s===null||s===undefined)return '—';const n=Math.round(s);return [Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(x=>String(x).padStart(2,'0')).join(':');}
+function notify(text,error=false){$('notice').textContent=text;$('notice').className=error?'error':'';$('notice').style.display='block';clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').style.display='none',6500);}
+function button(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',fn);return b;}
+function cell(tr,value){const td=document.createElement('td');if(value instanceof Node)td.append(value);else td.textContent=value;tr.append(td);return td;}
+function showLogin(){authenticated=false;csrf='';$('workspace').hidden=true;$('login').hidden=false;$('logout').hidden=true;}
+function showWorkspace(){authenticated=true;$('workspace').hidden=false;$('login').hidden=true;$('logout').hidden=false;}
+async function api(action,options={}){
+  const headers={'X-RTFA-Request':'regie',...(options.headers||{})};
+  if(csrf)headers['X-CSRF-Token']=csrf;
+  const res=await fetch('/api/regie?action='+encodeURIComponent(action),{cache:'no-store',...options,headers});
+  const data=await res.json().catch(()=>({error:'Réponse serveur illisible (HTTP '+res.status+')'}));
+  if(!res.ok){if(res.status===401&&action!=='login')showLogin();throw Error(data.error||'Erreur HTTP '+res.status);}
+  return data;
+}
+function setDirty(value){dirty=value;$('dirty').textContent=value?'Modifications non publiées':'Conducteur synchronisé';$('publish').disabled=!value||pending;}
+function renderEntries(){
+  entries.sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));$('entries').replaceChildren();$('entryCount').textContent=entries.length;
+  for(const [i,e] of entries.entries()){
+    const tr=document.createElement('tr');cell(tr,dateFmt.format(new Date(e.start)));cell(tr,dateFmt.format(new Date(Date.parse(e.start)+e.duration*1000)));cell(tr,e.title);cell(tr,duration(e.duration));
+    const td=cell(tr,'');td.append(button('Modifier',()=>{ $('pick').value=e.file;$('start').value=localInput(new Date(e.start));$('title').value=e.title;$('duration').value=e.duration;entries.splice(i,1);setDirty(true);renderEntries();$('title').focus();notify('Modifier les champs puis ajouter de nouveau.');}),button('Retirer',()=>{entries.splice(i,1);setDirty(true);renderEntries();}));
+    $('entries').append(tr);
+  }
+  if(!entries.length){const tr=document.createElement('tr');const td=cell(tr,'Aucun programme planifié — la mire reste à l’antenne.');td.colSpan=5;$('entries').append(tr);}
+}
+function renderMedia(){
+  const selected=$('pick').value;$('pick').replaceChildren();
+  const blank=new Option('Sélectionner un média','');$('pick').add(blank);
+  for(const m of media)$('pick').add(new Option(m.title+' · '+duration(m.duration),m.file));
+  if(media.some(m=>m.file===selected))$('pick').value=selected;
+  $('mediaCount').textContent=media.length;$('mediaList').replaceChildren();
+  const term=$('filter').value.toLowerCase();
+  for(const m of media.filter(m=>(m.title+' '+m.category+' '+m.file).toLowerCase().includes(term))){
+    const tr=document.createElement('tr');cell(tr,m.title);cell(tr,m.category);cell(tr,duration(m.duration));cell(tr,(m.bytes/1048576).toFixed(1)+' Mio');const td=cell(tr,'');
+    td.append(button('Voir',()=>{const v=$('preview');v.hidden=false;v.src='/media/'+encodeURIComponent(m.file);v.play().catch(()=>{});}),button('Métadonnées',()=>{const f=$('metadata');f.hidden=false;for(const k of ['file','title','category','duration'])f.elements.namedItem(k).value=m[k]??'';}));
+    $('mediaList').append(tr);
+  }
+}
+async function load({keepDraft=false}={}){
+  const data=await api('state');csrf=data.csrf;media=data.media;
+  if(!keepDraft){entries=data.entries;revision=data.revision;setDirty(false);}
+  clockDelta=data.serverTime*1000-Date.now();$('limit').textContent='Limite PHP : '+data.uploadLimit;
+  showWorkspace();renderMedia();renderEntries();
+}
+async function run(fn){if(pending)return;pending=true;$('publish').disabled=true;try{await fn();}catch(e){notify(e.message,true);}finally{pending=false;$('publish').disabled=!dirty;}}
+$('loginForm').addEventListener('submit',e=>{e.preventDefault();run(async()=>{const f=e.currentTarget||$('loginForm');await api('login',{method:'POST',body:new FormData(f)});f.reset();await load();notify('Régie ouverte');});});
+$('logout').onclick=()=>run(async()=>{if(dirty&&!confirm('Abandonner les modifications non publiées ?'))return;await api('logout',{method:'POST'});setDirty(false);showLogin();});
+$('refresh').onclick=()=>run(async()=>{if(dirty&&!confirm('Abandonner le brouillon local ?'))return;await load();notify('Conducteur actualisé');});
+$('pick').onchange=()=>{const m=media.find(m=>m.file===$('pick').value);if(m){$('title').value=m.title;$('duration').value=m.duration??'';}};
+$('start').value=localInput(new Date(Date.now()+300000));
+$('chain').onclick=()=>{const end=Math.max(Date.now(),...entries.map(e=>Date.parse(e.start)+e.duration*1000));$('start').value=localInput(new Date(Math.ceil(end/1000)*1000));};
+$('addEntry').onsubmit=e=>{e.preventDefault();try{
+  const entry={file:$('pick').value,title:$('title').value.trim(),start:parisInstant($('start').value),duration:Number($('duration').value)};
+  if(!entry.title||!entry.file||!Number.isFinite(entry.duration)||entry.duration<=0)throw Error('Compléter les champs');
+  const start=Date.parse(entry.start),end=start+entry.duration*1000;
+  if(entries.some(p=>start<Date.parse(p.start)+p.duration*1000&&end>Date.parse(p.start)))throw Error('Chevauchement : le créneau est déjà occupé');
+  entries.push(entry);setDirty(true);renderEntries();$('start').value=localInput(new Date(Math.ceil(end/1000)*1000));notify('Programme ajouté au brouillon');
+}catch(err){notify(err.message,true);}};
+$('publish').onclick=()=>run(async()=>{if(!dirty||!confirm('Publier ce conducteur sur La Première ?'))return;await api('schedule',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({entries,revision})});await load();notify('Conducteur publié');});
+$('filter').oninput=renderMedia;
+for(const id of ['uploadCategory','editCategory'])for(const c of categories)$(id).add(new Option(c,c));
+$('upload').elements.namedItem('media').onchange=e=>{
+  const file=e.target.files[0];if(!file)return;const f=$('upload');if(!f.elements.namedItem('title').value)f.elements.namedItem('title').value=file.name.replace(/\.webm$/i,'');
+  const v=document.createElement('video');v.preload='metadata';const url=URL.createObjectURL(file);v.onloadedmetadata=()=>{if(Number.isFinite(v.duration))f.elements.namedItem('duration').value=Math.floor(v.duration*10)/10;URL.revokeObjectURL(url);};v.onerror=()=>URL.revokeObjectURL(url);v.src=url;
+};
+$('upload').onsubmit=e=>{e.preventDefault();run(async()=>{
+  const f=$('upload'),p=$('progress');p.hidden=false;p.value=0;
+  try{await new Promise((resolve,reject)=>{const x=new XMLHttpRequest();x.open('POST','/api/regie?action=upload');x.setRequestHeader('X-CSRF-Token',csrf);x.setRequestHeader('X-RTFA-Request','regie');x.upload.onprogress=e=>{if(e.lengthComputable)p.value=e.loaded/e.total*100;};x.onload=()=>{let data;try{data=JSON.parse(x.responseText);}catch{data={error:'Envoi refusé (HTTP '+x.status+')'};}if(x.status===401)showLogin();if(x.status>=200&&x.status<300)resolve(data);else reject(Error(data.error||'Envoi refusé'));};x.onerror=()=>reject(Error('Connexion interrompue'));x.send(new FormData(f));});f.reset();await load({keepDraft:dirty});notify('Média importé');}finally{p.hidden=true;}
+});};
+$('metadata').onsubmit=e=>{e.preventDefault();run(async()=>{await api('metadata',{method:'POST',body:new FormData($('metadata'))});$('metadata').hidden=true;await load({keepDraft:dirty});notify('Métadonnées enregistrées');});};
+$('cancelEdit').onclick=()=>$('metadata').hidden=true;
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(n=>n.classList.toggle('selected',n===b));document.querySelectorAll('.tab').forEach(s=>s.hidden=s.id!==b.dataset.tab);if(b.dataset.tab==='monitor'&&!$('monitorFrame').getAttribute('src'))$('monitorFrame').src='/player.html';});
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
+async function monitor(){
+  try{const r=await fetch('/api/antenne',{cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();clockDelta=d.serverTime*1000-Date.now();const p=d.program;$('onair').textContent=p?'● EN DIFFUSION':'● HORS ANTENNE';$('onair').classList.toggle('active',!!p);$('current').textContent=p?p.title:'Mire';
+  const g=await fetch('/api/programmes',{cache:'no-store'});if(g.ok){const q=await g.json();const n=q.programmes.find(e=>Date.parse(e.start)>Date.now()+clockDelta);$('next').textContent=n?n.title+' · '+clockFmt.format(new Date(n.start)):'—';}
+  }catch{$('onair').textContent='● ANTENNE INDISPONIBLE';$('onair').classList.remove('active');}
+}
+setInterval(()=>$('clock').textContent=clockFmt.format(new Date(Date.now()+clockDelta)),250);
+setInterval(monitor,10000);monitor();
+load().catch(e=>{showLogin();if(e.message!=='Connexion requise')notify(e.message,true);});
