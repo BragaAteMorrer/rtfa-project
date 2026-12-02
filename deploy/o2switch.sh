@@ -73,7 +73,11 @@ url=https://rtfa.bragaatemorrer.fr
 for attempt in 1 2 3 4 5; do
   if [[ "$(curl -fsS --max-time 10 "$url/release.txt?rev=$sha" || true)" == "$sha" ]] &&
      curl -fsS --max-time 10 "$url/api/antenne?rev=$sha" | "$php" -r '$d=json_decode(stream_get_contents(STDIN),true);exit(is_array($d)&&isset($d["serverTime"])&&array_key_exists("program",$d)?0:1);'; then
-    curl -fsS --max-time 10 "$url/player.html" >/dev/null
+    for page in index.html player.html programmes.html regie.html assets/player.js assets/portal.js assets/regie.js; do
+      curl -fsS --max-time 10 "$url/$page" >/dev/null
+    done
+    status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$url/api/regie")
+    [[ "$status" == 401 || "$status" == 503 ]] || { echo "Unexpected unauthenticated regie status: $status"; exit 1; }
     for private in composer.json var/app-secret vendor/autoload.php; do
       status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$url/$private")
       [[ "$status" == 403 || "$status" == 404 ]] || { echo "Unexpected HTTP status for private path: $private"; exit 1; }
