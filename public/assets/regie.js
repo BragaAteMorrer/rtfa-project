@@ -19,7 +19,7 @@ function duration(s){if(s===null||s===undefined)return '—';const n=Math.round(
 function notify(text,error=false){$('notice').textContent=text;$('notice').className=error?'error':'';$('notice').style.display='block';clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').style.display='none',6500);}
 function button(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',fn);return b;}
 function cell(tr,value){const td=document.createElement('td');if(value instanceof Node)td.append(value);else td.textContent=value;tr.append(td);return td;}
-function showLogin(){authenticated=false;csrf='';$('workspace').hidden=true;$('login').hidden=false;$('logout').hidden=true;}
+function showLogin(){if($('operatorName'))$('operatorName').textContent='';authenticated=false;csrf='';$('workspace').hidden=true;$('login').hidden=false;$('logout').hidden=true;}
 function showWorkspace(){authenticated=true;$('workspace').hidden=false;$('login').hidden=true;$('logout').hidden=false;}
 async function api(action,options={}){
   const headers={'X-RTFA-Request':'regie',...(options.headers||{})};
@@ -56,7 +56,7 @@ async function load({keepDraft=false}={}){
   const data=await api('state');csrf=data.csrf;media=data.media;
   templates=data.templates||[];renderTemplates();if(!keepDraft){cancelEntryEdit();entries=data.entries;revision=data.revision;setDirty(false);}
   clockDelta=data.serverTime*1000-Date.now();$('limit').textContent='Limite PHP : '+data.uploadLimit;
-  showWorkspace();renderMedia();renderEntries();renderOperations(data);renderStudio(data);
+  showWorkspace();renderMedia();renderEntries();renderOperations(data);renderStudio(data);renderAccounts(data);
 }
 async function run(fn){if(pending)return;pending=true;$('publish').disabled=true;try{await fn();}catch(e){notify(e.message,true);}finally{pending=false;$('publish').disabled=!dirty;}}
 $('loginForm').addEventListener('submit',e=>{e.preventDefault();run(async()=>{const f=e.currentTarget||$('loginForm');await api('login',{method:'POST',body:new FormData(f)});f.reset();await load();notify('Régie ouverte');});});
@@ -152,7 +152,7 @@ function renderStudio(data){
  const brand=$('brandingForm');for(const k of ['name','logo','ticker'])brand.elements.namedItem(k).value=data.branding[k]??'';brand.elements.namedItem('position').value=data.branding.position||'top-right';brand.elements.namedItem('width').value=data.branding.width||12;for(const [id,key] of [['identityLogo','logoImage'],['identityMire','mireImage']]){const img=$(id),value=data.branding[key];img.hidden=!value;if(value)img.src='/api/identity/'+encodeURIComponent(value);else img.removeAttribute('src');}
  const list=$('newsList');list.replaceChildren();
  for(const n of Object.values(data.news).sort((a,b)=>b.updated.localeCompare(a.updated))){const row=document.createElement('div');row.className='historyRow';const label=document.createElement('span');label.textContent=n.kind+' · '+n.title+' · '+n.status;row.append(label,button('Ouvrir',()=>{for(const k of ['id','title','kind','status','script'])$('newsForm').elements.namedItem(k).value=n[k];}));list.append(row);}
- const audit=$('auditList');audit.replaceChildren();for(const n of data.audit){const row=document.createElement('div');row.className='historyRow';row.textContent=dateFmt.format(new Date(n.at))+' · '+n.event+' · '+n.detail;audit.append(row);}
+ const audit=$('auditList');audit.replaceChildren();for(const n of data.audit){const row=document.createElement('div');row.className='historyRow';row.textContent=dateFmt.format(new Date(n.at))+' · '+(n.actor||'Ancien système')+' · '+n.event+' · '+n.detail;audit.append(row);}
 }
 $('takeFile').onchange=()=>{const m=media.find(m=>m.file===$('takeFile').value);if(!m)return;const f=$('takeForm');f.elements.namedItem('title').value=m.title;f.elements.namedItem('duration').value=m.duration;$('takePreview').src='/media/'+encodeURIComponent(m.file);};
 $('takeForm').onsubmit=e=>{e.preventDefault();run(async()=>{if(!confirm('Interrompre le conducteur et diffuser ce média ?'))return;await api('take',{method:'POST',body:new FormData($('takeForm'))});await load({keepDraft:dirty});await monitor();notify('Média envoyé à l’antenne');});};
@@ -174,3 +174,30 @@ function renderTemplates(){const select=$('templatePick'),old=select.value;selec
 $('saveTemplate').onclick=()=>run(async()=>{const items=sourceEntries();const name=prompt('Nom du modèle de soirée');if(!name)return;await api('template-save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,entries:items})});await load({keepDraft:dirty||!!editing});notify('Modèle enregistré');});
 $('applyTemplate').onclick=()=>run(async()=>{const t=templates.find(t=>t.id===$('templatePick').value);if(!t)throw Error('Choisir un modèle');insertRelative(t.entries);});
 $('deleteTemplate').onclick=()=>run(async()=>{const t=templates.find(t=>t.id===$('templatePick').value);if(!t||!confirm('Supprimer ce modèle ?'))return;await api('template-delete',{method:'POST',body:new URLSearchParams({id:t.id})});await load({keepDraft:dirty});notify('Modèle supprimé');});
+
+let currentOperator=null;
+function renderAccounts(data){
+ currentOperator=data.user;
+ const rights=currentOperator.rights;
+ const allowed=a=>rights.includes('*')||rights.includes(a);
+ $('operatorName').textContent=currentOperator.name;
+ $('profileInfo').textContent=currentOperator.name+' · '+currentOperator.role+(currentOperator.username?' · '+currentOperator.username:' · Mot de passe administré depuis le terminal');
+ $('passwordForm').hidden=!currentOperator.username;
+ const tabRights={schedule:'schedule',library:'metadata',monitor:null,operations:'mode',newsroom:'news-save',identity:'branding',audit:'*',accounts:'*',profile:null};
+ for(const b of document.querySelectorAll('nav button[data-tab]')){
+  const right=tabRights[b.dataset.tab];b.hidden=!!right&&!allowed(right);
+ }
+ const selected=document.querySelector('nav button.selected');if(selected?.hidden)document.querySelector('[data-tab="monitor"]').click();
+ for(const el of $('takeForm').elements)el.disabled=!allowed('take');
+ if(currentOperator.role==='journalist'){
+  for(const opt of $('newsForm').elements.namedItem('status').options)opt.disabled=!['draft','review'].includes(opt.value);
+ }else for(const opt of $('newsForm').elements.namedItem('status').options)opt.disabled=false;
+ const list=$('accountList');list.replaceChildren();
+ for(const u of data.accounts||[]){
+  const row=document.createElement('div');row.className='historyRow';const label=document.createElement('span');label.textContent=u.name+' · '+u.username+' · '+u.role+' · '+(u.enabled?'Actif':'Désactivé');
+  row.append(label,button('Modifier',()=>{const f=$('accountForm');for(const k of ['username','name','role'])f.elements.namedItem(k).value=u[k];f.elements.namedItem('password').value='';f.elements.namedItem('enabled').checked=u.enabled;f.elements.namedItem('username').readOnly=true;}));list.append(row);
+ }
+}
+$('newAccount').onclick=()=>{$('accountForm').reset();$('accountForm').elements.namedItem('username').readOnly=false;};
+$('accountForm').onsubmit=e=>{e.preventDefault();run(async()=>{if(!confirm('Enregistrer ce compte et ses droits ?'))return;await api('account-save',{method:'POST',body:new FormData($('accountForm'))});$('newAccount').click();await load({keepDraft:dirty||!!editing});notify('Compte enregistré');});};
+$('passwordForm').onsubmit=e=>{e.preventDefault();run(async()=>{await api('password',{method:'POST',body:new FormData($('passwordForm'))});$('passwordForm').reset();showLogin();notify('Mot de passe modifié. Reconnecte-toi.');});};
