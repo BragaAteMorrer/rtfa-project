@@ -15,7 +15,7 @@ cleanup() {
     cat "$log"
   fi
   rm -f "$log"
-  rm -rf "$work" var/sessions var/regie-password var/regie.lock var/login.lock var/login-attempts.json var/library.json var/schedule.json public/media
+  rm -rf "$work" var/sessions var/regie-password var/regie.lock var/login.lock var/login-attempts.json var/library.json var/schedule.json var/schedule-history.json var/antenna-mode.json public/media
   exit "$code"
 }
 trap cleanup EXIT
@@ -44,6 +44,13 @@ php -r 'echo json_encode(["revision"=>$argv[1],"entries"=>[["title"=>"Test RTFA"
 curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' --data-binary @"$work/schedule" "$base/api/regie?action=schedule" >/dev/null
 curl -fsS "$base/api/antenne" | php -r '$d=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR);exit(($d["program"]["title"]??null)==="Test RTFA"?0:1);'
 [[ "$(curl -sS -o /dev/null -w '%{http_code}' -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' --data-binary @"$work/schedule" "$base/api/regie?action=schedule")" == 409 ]]
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d mode=mire "$base/api/regie?action=mode" >/dev/null
+curl -fsS "$base/api/antenne" | php -r '$d=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR);exit($d["mode"]==="mire"&&$d["program"]===null?0:1);'
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d mode=auto "$base/api/regie?action=mode" >/dev/null
+curl -fsS "$base/api/antenne" | php -r '$d=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR);exit(($d["program"]["title"]??null)==="Test RTFA"?0:1);'
+curl -fsS -b "$work/cookies" "$base/api/regie" | php -r '$d=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR);exit(count($d["history"])===1?0:1);'
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d file=fixture.webm "$base/api/regie?action=delete")" == 422 ]]
+for path in index.html programmes.html assets/portal.js assets/player.js assets/mire.svg assets/regie.js; do curl -fsS "$base/$path" >/dev/null; done
 curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -X POST "$base/api/regie?action=logout" >/dev/null
 [[ "$(curl -sS -o /dev/null -w '%{http_code}' -b "$work/cookies" "$base/api/regie")" == 401 ]]
 echo "Regie authentication, CSRF, revision and on-air tests OK"
