@@ -79,6 +79,8 @@ final class RegieController
         try {
             $entries=Schedule::read($var.'/schedule.json');
             $library=$this->library($var.'/library.json');
+            $mode=$this->library($var.'/antenna-mode.json')['mode']??'auto';
+            $history=$this->library($var.'/schedule-history.json');
             $revision=hash('sha256',json_encode($entries,JSON_THROW_ON_ERROR));
             if($request->isMethod('GET') && $action==='state'){
                 $files=[];
@@ -87,9 +89,20 @@ final class RegieController
                     if(!preg_match('/^[a-zA-Z0-9_-]+\.webm$/D',$name)||!is_file($path))continue;
                     $files[]=['file'=>$name,'title'=>$library[$name]['title']??$name,'category'=>$library[$name]['category']??'Autre','duration'=>$library[$name]['duration']??null,'bytes'=>filesize($path)];
                 }
-                return $this->response(['csrf'=>$csrf,'revision'=>$revision,'entries'=>$entries,'media'=>$files,'serverTime'=>microtime(true),'uploadLimit'=>ini_get('upload_max_filesize')]);
+                return $this->response(['csrf'=>$csrf,'revision'=>$revision,'entries'=>$entries,'media'=>$files,'serverTime'=>microtime(true),'uploadLimit'=>ini_get('upload_max_filesize'),'mode'=>$mode,'history'=>array_map(fn($h)=>['id'=>$h['id'],'at'=>$h['at'],'count'=>count($h['entries'])],$history),'storageBytes'=>array_sum(array_column($files,'bytes'))]);
             }
             if(!$request->isMethod('POST'))return $this->response(['error'=>'Méthode interdite'],405);
+            if($action==='mode'){
+                $nextMode=$request->request->get('mode','');
+                if(!in_array($nextMode,['auto','mire'],true))throw new \InvalidArgumentException('Mode invalide');
+                $this->store($var.'/antenna-mode.json',['mode'=>$nextMode,'at'=>gmdate('c')]);
+                return $this->response(['ok'=>true]);
+            }
+            if($action==='history'){
+                $id=$request->request->get('id','');
+                foreach($history as $h)if($h['id']===$id)return $this->response(['entries'=>$h['entries'],'revision'=>$revision]);
+                return $this->response(['error'=>'Version inconnue'],404);
+            }
             if($action==='schedule'){
                 $body=json_decode($request->getContent(),true,512,JSON_THROW_ON_ERROR);
                 if(($body['revision']??null)!==$revision)return $this->response(['error'=>'Le conducteur a changé. Recharger avant de modifier.'],409);
@@ -99,7 +112,20 @@ final class RegieController
                     if(!is_file($media.'/'.$e['file']))throw new \InvalidArgumentException('Média absent : '.$e['file']);
                     if(isset($library[$e['file']]['duration']) && $e['duration']>$library[$e['file']]['duration']+0.5)throw new \InvalidArgumentException('Durée supérieure au média : '.$e['file']);
                 }
-                Schedule::save($var.'/schedule.json',$next);
+                if($next!==$entries){
+                    array_unshift($history,['id'=>bin2hex(random_bytes(12)),'at'=>gmdate('c'),'entries'=>$entries]);
+                    $this->store($var.'/schedule-history.json',array_slice($history,0,20));
+                    Schedule::save($var.'/schedule.json',$next);
+                }
+                return $this->response(['ok'=>true]);
+            }
+            if($action==='delete'){
+                $name=$request->request->get('file','');
+                if(!preg_match('/^[a-zA-Z0-9_-]+\.webm$/D',$name)||!is_file($media.'/'.$name))throw new \InvalidArgumentException('Média inconnu');
+                foreach($entries as $e)if($e['file']===$name)throw new \InvalidArgumentException('Média référencé dans le conducteur');
+                foreach($history as $h)foreach($h['entries'] as $e)if($e['file']===$name)throw new \InvalidArgumentException('Média conservé par une version historique');
+                if(!unlink($media.'/'.$name))throw new \RuntimeException('Suppression impossible');
+                unset($library[$name]);$this->store($var.'/library.json',$library);
                 return $this->response(['ok'=>true]);
             }
             if($action==='upload'||$action==='metadata'){
