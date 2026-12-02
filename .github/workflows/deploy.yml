@@ -28,10 +28,7 @@ jobs:
           find src config public tests tools -name '*.php' -print0 | xargs -0 -n1 php -l
           php tests/schedule.php
           bash -n deploy/o2switch.sh
-          APP_ENV=prod APP_SECRET=ci-test-only php -S 127.0.0.1:8080 -t public public/router.php > /tmp/rtfa-http.log 2>&1 &
-          pid=$!
-          trap 'kill "$pid" 2>/dev/null || true' EXIT
-          curl --retry 5 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8080/api/antenne | php -r '$d=json_decode(stream_get_contents(STDIN),true);exit(is_array($d)&&isset($d["serverTime"])?0:1);'
+          bash tests/http-smoke.sh
           tar -czf /tmp/rtfa-release.tar.gz composer.json composer.lock config public src tests tools vendor
       - name: Authorize runner IP
         id: firewall
