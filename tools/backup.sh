@@ -17,7 +17,7 @@ files=()
 for f in app-secret regie-password accounts.json schedule.json schedule-history.json library.json templates.json antenna-mode.json branding.json newsroom.json audit.json audience-history.json identity; do
   [[ ! -e "$var/$f" ]] || files+=("$f")
 done
-((#files[@]}>0)) || { echo "Nothing to back up"; exit 1; }
+((${#files[@]}>0)) || { echo "Nothing to back up"; exit 1; }
 tar -czf "$tmp" -C "$var" -- "${files[@]}"
 tar -tzf "$tmp" >/dev/null
 chmod 600 "$tmp"
