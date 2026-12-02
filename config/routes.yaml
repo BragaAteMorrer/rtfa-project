@@ -11,3 +11,8 @@ regie:
     path: /api/regie
     controller: App\Controller\RegieController
     methods: [GET, POST]
+
+identity:
+    path: /api/identity/{id}
+    controller: App\Controller\IdentityController
+    methods: [GET]
