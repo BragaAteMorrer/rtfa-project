@@ -16,5 +16,7 @@
     "allow-plugins": {
       "symfony/runtime": true
     }
-  }
+  },
+  "description": "RTFA La Première — fictional roleplay television scheduling and synchronized playback.",
+  "license": "proprietary"
 }
