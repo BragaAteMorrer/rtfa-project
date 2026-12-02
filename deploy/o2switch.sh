@@ -7,6 +7,9 @@ root="$HOME/rtfa-deploy"
 archive="$root/incoming-$sha.tar.gz"
 release="$root/releases/$sha-$(date +%s)-$$"
 mkdir -p "$root/releases" "$root/shared/var" "$root/shared/media"
+chmod 711 "$root" "$root/releases" "$root/shared"
+chmod 700 "$root/shared/var"
+chmod 755 "$root/shared/media"
 exec 9>"$root/deploy.lock"
 flock -n 9 || { echo "Deployment already running"; exit 1; }
 php=/opt/alt/php85/usr/bin/php
@@ -23,6 +26,7 @@ if [[ ! -s "$root/shared/var/app-secret" ]]; then
 fi
 chmod 600 "$root/shared/var/app-secret"
 mkdir "$release"
+chmod 711 "$release"
 switched=0
 rollback() {
   code=$?
@@ -42,6 +46,17 @@ rollback() {
 }
 trap rollback EXIT
 tar -xzf "$archive" -C "$release"
+chmod 755 "$release/public"
+chmod 711 "$release"
+if [[ ! -e "$root/shared/media/.htaccess" ]]; then
+  cat > "$root/shared/media/.htaccess" <<\'MEDIA_RULES\'
+Options -Indexes
+<FilesMatch "^(?![a-zA-Z0-9_-]+\\.webm$).+">
+    Require all denied
+</FilesMatch>
+MEDIA_RULES
+  chmod 644 "$root/shared/media/.htaccess"
+fi
 [[ -f "$release/vendor/autoload_runtime.php" && -f "$release/public/index.php" ]]
 [[ ! -e "$release/var" && ! -e "$release/public/media" ]]
 ln -s "$root/shared/var" "$release/var"
