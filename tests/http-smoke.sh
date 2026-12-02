@@ -15,7 +15,7 @@ cleanup() {
     cat "$log"
   fi
   rm -f "$log"
-  rm -rf "$work" var/sessions var/regie-password var/regie.lock var/login.lock var/login-attempts.json var/library.json var/schedule.json var/schedule-history.json var/antenna-mode.json var/branding.json var/newsroom.json var/audit.json var/templates.json var/uploads var/identity var/accounts.json public/media
+  rm -rf "$work" var/sessions var/regie-password var/regie.lock var/login.lock var/login-attempts.json var/library.json var/schedule.json var/schedule-history.json var/antenna-mode.json var/branding.json var/newsroom.json var/audit.json var/templates.json var/uploads var/identity var/accounts.json var/audience.lock var/audience-live.json var/audience-history.json var/backups public/media
   exit "$code"
 }
 trap cleanup EXIT
@@ -101,6 +101,15 @@ curl -fsS -b "$work/reporter-cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Toke
 curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d 'username=reporter&name=Reporter&role=journalist&enabled=0' "$base/api/regie?action=account-save" >/dev/null
 [[ "$(curl -sS -o /dev/null -w '%{http_code}' -b "$work/reporter-cookies" "$base/api/regie")" == 401 ]]
 echo "Named accounts, permission enforcement and session revocation tests OK"
+
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' -b "$work/cookies" -d '{}' "$base/api/audience")" == 403 ]]
+curl -fsS -H 'X-RTFA-Request: player' -H 'Content-Type: application/json' -d '{"token":"0123456789abcdef0123456789abcdef","state":"playing","source":"embed"}' "$base/api/audience" >/dev/null
+curl -fsS -b "$work/cookies" "$base/api/regie?action=supervision" | php -r '$d=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR);exit($d["audience"]["connected"]===1&&$d["audience"]["states"]["playing"]===1&&$d["audience"]["sources"]["embed"]===1?0:1);'
+bash -n tools/backup.sh
+bash tools/backup.sh
+test -n "$(find var/backups -name 'rtfa-*.tar.gz' -print -quit)"
+echo "Audience and private backup tests OK"
+
 
 
 
