@@ -67,6 +67,15 @@ ln -s "$root/shared/media" "$release/public/media"
 "$php" "$release/tests/schedule.php"
 printf '%s\n' "$sha" > "$release/public/release.txt"
 chmod 644 "$release/public/release.txt"
+# A different script filename on every deployment avoids stale LSAPI/OPcache
+# entries keyed by the unchanged current/public/index.php pathname.
+entry="rtfa-${sha}-$.php"
+cp "$release/public/index.php" "$release/public/$entry"
+chmod 644 "$release/public/$entry"
+sed -i "s@RewriteRule \^ index\.php \[L\]@RewriteRule ^ $entry [L]@" "$release/public/.htaccess"
+grep -Fq "RewriteRule ^ $entry [L]" "$release/public/.htaccess" || { echo "Front controller rewrite missing"; exit 1; }
+"$php" -l "$release/public/$entry"
+echo "Release-specific PHP entry: $entry"
 ln -s "$release" "$root/next-$$"
 mv -Tf "$root/next-$$" "$root/current"
 switched=1
@@ -87,8 +96,8 @@ check_release() {
     "$php" -r '$d=json_decode(file_get_contents($argv[1]),true);exit(is_array($d)&&isset($d["error"])?0:1);' "$probe/body" || return 1
   fi
 }
-for attempt in $(seq 1 36); do
-  echo "Production health check $attempt/36"
+for attempt in $(seq 1 12); do
+  echo "Production health check $attempt/12"
   if [[ "$(curl -fsS --max-time 10 -H 'Cache-Control: no-cache' "$url/release.txt?rev=$sha&probe=$attempt" || true)" == "$sha" ]] &&
      check_release api/antenne public &&
      check_release api/regie protected; then
@@ -105,7 +114,7 @@ for attempt in $(seq 1 36); do
   sleep 5
 done
 echo "HTTP health check failed; check document root, TLS and PHP handler"
-for endpoint in release.txt player.html api/antenne; do
+for endpoint in release.txt player.html api/antenne api/regie "$entry"; do
   echo "HTTPS $endpoint: $(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$url/$endpoint" || true)"
 done
 ls -ld "$root" "$root/releases" "$release" "$release/public" "$root/current"
