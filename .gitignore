@@ -4,3 +4,4 @@
 /.env.local
 /.env
 /composer.lock.tmp
+/runtime-cache/
