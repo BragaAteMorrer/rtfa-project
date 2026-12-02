@@ -15,7 +15,7 @@ cleanup() {
     cat "$log"
   fi
   rm -f "$log"
-  rm -rf "$work" var/sessions var/regie-password var/regie.lock var/login.lock var/login-attempts.json var/library.json var/schedule.json var/schedule-history.json var/antenna-mode.json var/branding.json var/newsroom.json var/audit.json var/templates.json public/media
+  rm -rf "$work" var/sessions var/regie-password var/regie.lock var/login.lock var/login-attempts.json var/library.json var/schedule.json var/schedule-history.json var/antenna-mode.json var/branding.json var/newsroom.json var/audit.json var/templates.json var/uploads public/media
   exit "$code"
 }
 trap cleanup EXIT
@@ -67,6 +67,19 @@ curl -fsS -b "$work/cookies" "$base/api/regie" | php -r '$d=json_decode(stream_g
 curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d "id=$template_id" "$base/api/regie?action=template-delete" >/dev/null
 curl -fsS -b "$work/cookies" "$base/api/regie" | php -r '$d=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR);exit(count($d["templates"])===0?0:1);'
 echo "Reusable template tests OK"
+
+printf '\x1a\x45\xdf\xa3chunk-test' > "$work/chunk"
+size=$(wc -c < "$work/chunk")
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d "title=Segmented&category=JT&duration=10&size=$size" "$base/api/regie?action=upload-begin" > "$work/upload"
+upload_id=$(php -r '$d=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR);echo $d["id"];' "$work/upload")
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -F "id=$upload_id" -F offset=0 -F "chunk=@$work/chunk" "$base/api/regie?action=upload-chunk" >/dev/null
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d "id=$upload_id" "$base/api/regie?action=upload-status" | php -r '$d=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR);exit($d["offset"]===(int)$argv[1]?0:1);' "$size"
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -F "id=$upload_id" -F offset=0 -F "chunk=@$work/chunk" "$base/api/regie?action=upload-chunk")" == 409 ]]
+[[ ! -e "public/media/$upload_id.webm" ]]
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d "id=$upload_id" "$base/api/regie?action=upload-finish" >/dev/null
+cmp "$work/chunk" "public/media/$upload_id.webm"
+echo "Segmented upload tests OK"
+
 
 curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -X POST "$base/api/regie?action=logout" >/dev/null
 [[ "$(curl -sS -o /dev/null -w '%{http_code}' -b "$work/cookies" "$base/api/regie")" == 401 ]]
