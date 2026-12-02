@@ -32,3 +32,12 @@ function applyBranding(brand){
 }
 document.getElementById('logoImage').addEventListener('error',e=>{e.target.hidden=true;document.getElementById('logo').hidden=false;});
 mire.addEventListener('error',()=>{if(mire.getAttribute('src')!=='/assets/mire.svg'){mire.dataset.failed=mire.getAttribute('src');mire.src='/assets/mire.svg';}});
+
+let audienceToken=null;
+try{audienceToken=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');}catch{}
+async function heartbeat(){
+ if(!audienceToken||document.hidden||new URLSearchParams(location.search).get('monitor')==='1')return;
+ const state=Date.now()-lastGood>12000?'error':!active?'mire':v.error?'error':v.readyState<3?'buffering':v.paused?'paused':'playing';
+ try{await fetch('/api/audience',{method:'POST',headers:{'Content-Type':'application/json','X-RTFA-Request':'player'},body:JSON.stringify({token:audienceToken,state,source:embedded?'embed':'web'}),cache:'no-store',keepalive:true});}catch{}
+}
+setTimeout(heartbeat,5000);setInterval(heartbeat,30000+Math.random()*5000);
