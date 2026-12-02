@@ -201,8 +201,32 @@ final class RegieController
                 $name=trim($request->request->get('name',''));
                 $ticker=trim($request->request->get('ticker',''));
                 $logo=trim($request->request->get('logo',''));
-                if(strlen($name)>80||strlen($ticker)>500||strlen($logo)>24)throw new \InvalidArgumentException('Habillage trop long');
-                $this->store($var.'/branding.json',['name'=>$name,'ticker'=>$ticker,'logo'=>$logo]);
+                $position=$request->request->get('position','top-right');
+                $width=filter_var($request->request->get('width','12'),FILTER_VALIDATE_INT);
+                if(strlen($name)>80||strlen($ticker)>500||strlen($logo)>24||!in_array($position,['top-right','top-left','bottom-right','bottom-left'],true)||$width===false||$width<5||$width>25)throw new \InvalidArgumentException('Habillage invalide');
+                $next=['name'=>$name,'ticker'=>$ticker,'logo'=>$logo,'position'=>$position,'width'=>$width,'logoImage'=>$branding['logoImage']??null,'mireImage'=>$branding['mireImage']??null];
+                $dir=$var.'/identity';
+                if(!is_dir($dir)&&!mkdir($dir,0700,true)&&!is_dir($dir))throw new \RuntimeException('Stockage indisponible');
+                $new=[];
+                try{
+                    foreach(['logoImage','mireImage'] as $field){
+                        if($request->request->get('remove_'.$field)==='1')$next[$field]=null;
+                        $file=$request->files->get($field);
+                        if(!$file)continue;
+                        if(!$file instanceof \Symfony\Component\HttpFoundation\File\UploadedFile||!$file->isValid()||$file->getSize()>5242880)throw new \InvalidArgumentException('Image trop volumineuse (5 Mio maximum)');
+                        $info=@getimagesize($file->getPathname());
+                        if(!$info||!in_array($info[2],[IMAGETYPE_PNG,IMAGETYPE_JPEG,IMAGETYPE_WEBP],true)||$info[0]<1||$info[1]<1||$info[0]>4096||$info[1]>4096||$info[0]*$info[1]>10000000)throw new \InvalidArgumentException('Image PNG, JPEG ou WebP valide attendue');
+                        $ext=match($info[2]){IMAGETYPE_PNG=>'png',IMAGETYPE_JPEG=>'jpg',IMAGETYPE_WEBP=>'webp'};
+                        $id=bin2hex(random_bytes(16)).'.'.$ext;
+                        $file->move($dir,$id);chmod($dir.'/'.$id,0600);$new[]=$id;
+                        $next[$field]=$id;
+                    }
+                    $this->store($var.'/branding.json',$next);
+                }catch(\Throwable $e){foreach($new as $id)@unlink($dir.'/'.$id);throw $e;}
+                foreach(['logoImage','mireImage'] as $field){
+                    $old=$branding[$field]??null;
+                    if(is_string($old)&&$old!==$next[$field]&&preg_match('/^[a-f0-9]{32}\.(png|jpg|webp)$/D',$old)&&!in_array($old,[$next['logoImage'],$next['mireImage']],true))@unlink($dir.'/'.$old);
+                }
                 $record('HABILLAGE','Paramètres publiés');
                 return $this->response(['ok'=>true]);
             }
