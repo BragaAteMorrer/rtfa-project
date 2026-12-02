@@ -1,2 +1,1 @@
-RTFA — livraison portail public, régie et continuité antenne
-2026-12-02 — v0.2
+RTFA — v0.2.1 — validation du processus PHP et reprise après cache de liens symboliques
