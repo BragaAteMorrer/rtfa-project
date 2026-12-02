@@ -46,7 +46,8 @@ rollback() {
 }
 trap rollback EXIT
 tar -xzf "$archive" -C "$release"
-chmod 755 "$release/public"
+find "$release/public" -type d -exec chmod 755 {} +
+find "$release/public" -type f -exec chmod 644 {} +
 chmod 711 "$release"
 if [[ ! -e "$root/shared/media/.htaccess" ]]; then
   cat > "$root/shared/media/.htaccess" <<'MEDIA_RULES'
@@ -83,4 +84,10 @@ for attempt in 1 2 3 4 5; do
   sleep 3
 done
 echo "HTTP health check failed; check document root, TLS and PHP handler"
+for endpoint in release.txt player.html api/antenne; do
+  echo "HTTPS $endpoint: $(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$url/$endpoint" || true)"
+done
+ls -ld "$root" "$root/releases" "$release" "$release/public" "$root/current"
+ls -l "$release/public/release.txt" "$release/public/player.html"
+if command -v namei >/dev/null; then namei -l "$root/current/public/release.txt"; fi
 exit 1
