@@ -6,3 +6,8 @@ programmes:
     path: /api/programmes
     controller: App\Controller\ProgrammeController
     methods: [GET]
+
+regie:
+    path: /api/regie
+    controller: App\Controller\RegieController
+    methods: [GET, POST]
