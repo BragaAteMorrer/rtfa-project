@@ -30,6 +30,32 @@ jobs:
           bash -n deploy/o2switch.sh
           bash tests/http-smoke.sh
           tar -czf /tmp/rtfa-release.tar.gz composer.json composer.lock config public src tests tools vendor
+      - name: Validate SSH credentials
+        env:
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$SSH_USER" =~ ^[a-zA-Z0-9_-]+$ ]]
+          test -n "$SSH_PRIVATE_KEY"
+          test -n "$SSH_KNOWN_HOSTS"
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          if [[ "$SSH_PRIVATE_KEY" == base64:* ]]; then
+            printf '%s' "${SSH_PRIVATE_KEY#base64:}" | base64 --decode > "$dir/key"
+          else
+            printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$dir/key"
+          fi
+          chmod 600 "$dir/key"
+          if ! ssh-keygen -y -P "" -f "$dir/key" > "$dir/key.pub" 2>/dev/null; then
+            echo "::error::SSH_PRIVATE_KEY is invalid or encrypted; replace it with the base64 export of the tested unencrypted private key"
+            exit 1
+          fi
+          printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > "$dir/known_hosts"
+          ssh-keygen -F chips.o2switch.net -f "$dir/known_hosts" >/dev/null
+          echo "SSH credentials validated locally"
       - name: Authorize runner IP
         id: firewall
         env:
@@ -70,8 +96,13 @@ jobs:
           umask 077
           dir=$(mktemp -d)
           trap 'rm -rf "$dir"' EXIT
-          printf '%s\n' "$SSH_PRIVATE_KEY" > "$dir/key"
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$dir/known_hosts"
+          if [[ "$SSH_PRIVATE_KEY" == base64:* ]]; then
+            printf '%s' "${SSH_PRIVATE_KEY#base64:}" | base64 --decode > "$dir/key"
+          else
+            printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$dir/key"
+          fi
+          chmod 600 "$dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > "$dir/known_hosts"
           ssh=(ssh -p 22 -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=20 "$SSH_USER@chips.o2switch.net")
           "${ssh[@]}" 'mkdir -p "$HOME/rtfa-deploy"'
           "${ssh[@]}" "umask 077; cat > \$HOME/rtfa-deploy/incoming-$GITHUB_SHA.tar.gz" < /tmp/rtfa-release.tar.gz
