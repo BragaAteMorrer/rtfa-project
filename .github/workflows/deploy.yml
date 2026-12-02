@@ -1,0 +1,52 @@
+name: Deploy RTFA to o2switch
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rtfa-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          tools: composer:v2
+      - name: Build and verify
+        run: |
+          set -euo pipefail
+          composer validate
+          composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+          find src config public tests tools -name '*.php' -print0 | xargs -0 -n1 php -l
+          php tests/schedule.php
+          bash -n deploy/o2switch.sh
+          APP_ENV=prod APP_SECRET=ci-test-only php -S 127.0.0.1:8080 -t public public/router.php > /tmp/rtfa-http.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          curl --retry 5 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8080/api/antenne | php -r '$d=json_decode(stream_get_contents(STDIN),true);exit(is_array($d)&&isset($d["serverTime"])?0:1);'
+          tar -czf /tmp/rtfa-release.tar.gz composer.json composer.lock config public src tests tools vendor
+      - name: Deploy over SSH
+        env:
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$SSH_USER" =~ ^[a-zA-Z0-9_-]+$ ]]
+          test -n "$SSH_PRIVATE_KEY"
+          test -n "$SSH_KNOWN_HOSTS"
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$dir/known_hosts"
+          ssh=(ssh -p 22 -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=20 "$SSH_USER@chips.o2switch.net")
+          "${ssh[@]}" 'mkdir -p "$HOME/rtfa-deploy"'
+          "${ssh[@]}" "umask 077; cat > \$HOME/rtfa-deploy/incoming-$GITHUB_SHA.tar.gz" < /tmp/rtfa-release.tar.gz
+          "${ssh[@]}" "bash -s -- $GITHUB_SHA" < deploy/o2switch.sh
