@@ -50,10 +50,10 @@ tar -xzf "$archive" -C "$release"
 find "$release/public" -type d -exec chmod 755 {} +
 find "$release/public" -type f -exec chmod 644 {} +
 chmod 711 "$release"
-if [[ ! -e "$root/shared/media/.htaccess" ]]; then
+if [[ -d "$root/shared/media" ]]; then
   cat > "$root/shared/media/.htaccess" <<'MEDIA_RULES'
 Options -Indexes
-<FilesMatch "^(?![a-zA-Z0-9_-]+\\.webm$).+">
+<FilesMatch "^(?![a-zA-Z0-9_-]+\\.(webm|mp4)$).+">
     Require all denied
 </FilesMatch>
 MEDIA_RULES
