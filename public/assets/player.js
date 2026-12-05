@@ -31,9 +31,11 @@ function renderContinuity(t){
   }else if(!guideSound.paused)guideSound.pause();
  }
 }
+function updateLogoVisibility(){document.getElementById('screen').classList.toggle('clean-screen',!active||active.hideLogo===true);}
+updateLogoVisibility();
 function selectProgramme(p){
  const changed=!active||active.start!==p.start||active.url!==p.url||active.kind!==p.kind;
- offAir=false;stopMireSound();active=p;status.textContent=p.title;
+ offAir=false;stopMireSound();active=p;updateLogoVisibility();status.textContent=p.title;
  if(!changed)return;
  requestGeneration++;stopContinuity();v.pause();
  if(p.kind==='clock'||p.kind==='guide'){if(v.hasAttribute('src')){v.removeAttribute('src');v.load();}v.hidden=true;mire.hidden=true;renderContinuity(now());}
@@ -64,7 +66,7 @@ function updateMireSound(){
  }else stopMireSound();
 }
 function now(){return clock?clock.time+(performance.now()-clock.at)/1000:Date.now()/1000;}
-function fallback(message,scheduledMire=false){offAir=scheduledMire;active=null;stopContinuity();v.pause();if(v.hasAttribute('src')){v.removeAttribute('src');v.load();}v.hidden=true;v.style.opacity='1';v.volume=1;mire.hidden=false;status.textContent=message;updateMireSound();}
+function fallback(message,scheduledMire=false){offAir=scheduledMire;active=null;updateLogoVisibility();stopContinuity();v.pause();if(v.hasAttribute('src')){v.removeAttribute('src');v.load();}v.hidden=true;v.style.opacity='1';v.volume=1;mire.hidden=false;status.textContent=message;updateMireSound();}
 function play(){if(playing||!active||!v.paused)return;playing=true;const generation=requestGeneration;v.play().then(()=>{if(generation===requestGeneration)activate.hidden=hasSound;}).catch(()=>{if(generation===requestGeneration){activate.hidden=false;status.textContent='Cliquer pour autoriser la lecture';}}).finally(()=>{playing=false;});}
 function sync(){if(!clock)return;const t=now();if(!active&&upcoming&&t>=upcoming.start&&t<upcoming.end){selectProgramme(upcoming);upcoming=null;}if(!active)return;if(t>=active.end){if(upcoming&&t>=upcoming.start&&t<upcoming.end){selectProgramme(upcoming);upcoming=null;}else{fallback('Transition antenne');refresh();return;}}if(active.kind==='clock'||active.kind==='guide'){renderContinuity(t);return;}if(v.readyState<1)return;const elapsed=Math.max(0,t-active.start),target=elapsed+(Number(active.offset)||0);const fade=Math.max(0,Number(active.fade)||0),gain=fade?Math.max(0,Math.min(1,elapsed/fade,(active.end-t)/fade)):1;v.volume=gain;v.style.opacity=String(gain);document.getElementById('audioCard').style.opacity=String(gain);if(Number.isFinite(v.duration)&&target>=v.duration){fallback('Fin du média — mire');retryAt=Date.now()+5000;return;}if(Math.abs(v.currentTime-target)>1.5){try{v.currentTime=target;}catch{}}play();}
 async function refresh(){if(busy)return;busy=true;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);try{const sent=performance.now();const r=await fetch('/api/antenne',{cache:'no-store',signal:controller.signal});if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json();if(!Number.isFinite(data.serverTime))throw Error('Horloge invalide');const received=performance.now();clock={time:data.serverTime+(received-sent)/2000,at:received};lastGood=Date.now();applyBranding(data.branding||{});const p=data.program;upcoming=data.mode==='auto'?data.next:null;if(!p){fallback(data.mode==='mire'?'Mire forcée par la régie':'Hors programmes',true);return;}if(!Number.isFinite(p.start)||!Number.isFinite(p.end)||(!['clock','guide'].includes(p.kind)&&!/^\/media\/[a-zA-Z0-9_-]+\.(webm|mp4|mkv|mp3|wav|flac|ogg)$/.test(p.url)))throw Error('Programme invalide');if(Date.now()<retryAt&&!['clock','guide'].includes(p.kind))return;selectProgramme(p);sync();}catch{if(Date.now()-lastGood>12000)fallback('Antenne indisponible — mire de secours');}finally{clearTimeout(timer);busy=false;}}
