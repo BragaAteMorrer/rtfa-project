@@ -1,1 +1,1 @@
-RTFA v0.9.2.2 — correction mire personnalisée du moniteur
+RTFA v0.9.3 — studio refonte ergonomique, projets, automatisation et musique
