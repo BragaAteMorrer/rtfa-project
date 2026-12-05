@@ -1,1 +1,1 @@
-RTFA v0.9.2 — Catalogue, zoom 1024, raccourcis et prévisualisation
+RTFA v0.9.2.1 — visual planning and live identity preview
