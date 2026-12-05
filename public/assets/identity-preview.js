@@ -19,7 +19,7 @@ function identityRender(){
  identityScreen.style.backgroundColor=identityMode==='video'?'#334353':identityValue('continuityBg')||'#141b35';
  identityImage($('identityPreviewBackground'),bg);
  const logo=$('identityPreviewLogo'),textLogo=$('identityPreviewTextLogo'),logoSrc=identityAsset('logoImage');
- identityImage(logo,logoSrc);textLogo.textContent=identityValue('logo')||'1';textLogo.hidden=!!logoSrc;
+ identityImage(logo,logoSrc);textLogo.textContent=identityValue('logo')||'1';textLogo.hidden=!!logoSrc||identityMode==='mire';if(identityMode==='mire')logo.hidden=true;
  const pos=identityValue('position')||'top-right';
  for(const el of [logo,textLogo]){el.style.top=pos.startsWith('top')?'4%':'auto';el.style.bottom=pos.startsWith('bottom')?'4%':'auto';el.style.left=pos.endsWith('left')?'4%':'auto';el.style.right=pos.endsWith('right')?'4%':'auto';}
  logo.style.width=identityNumber('width',5,25,12)+'%';
