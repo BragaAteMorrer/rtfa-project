@@ -1,1 +1,1 @@
-RTFA v0.10.0-alpha — service HLS et préparation locale
+RTFA v0.10.1-alpha — pilotage IPTV et synchronisation SSH
