@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id);
-const mediaGroups={"Information":["JT","Flash info","Météo du Front","Reportage","Interview","Communiqué"],"Divertissement":["Émission","Jeu télévisé","Magazine","Talk-show","Humour"],"Musique":["Clip musical","Concert","Variétés","Session DJ"],"Fiction":["Film","Téléfilm","Série","Dessin animé"],"Culture et sport":["Documentaire","Histoire","Découverte","Sport","Archives"],"Publicité":["Publicité","Autopromotion","Sponsoring"],"Continuité":["Générique d'ouverture","Générique de fermeture","Générique d'émission","Jingle","Bande-annonce","Interlude"],"Secours":["Programme de remplacement","Boucle d'attente","Autre"]};
+const mediaGroups={"Information":["JT","Flash info","Météo du Front","Reportage","Interview","Communiqué"],"Divertissement":["Émission","Jeu télévisé","Magazine","Talk-show","Humour"],"Musique":["Clip musical","Morceau audio","Concert","Variétés","Session DJ"],"Fiction":["Film","Téléfilm","Série","Dessin animé"],"Culture et sport":["Documentaire","Histoire","Découverte","Sport","Archives"],"Publicité":["Publicité","Autopromotion","Sponsoring"],"Continuité":["Générique d'ouverture","Générique de fermeture","Générique d'émission","Jingle","Bande-annonce","Interlude"],"Secours":["Programme de remplacement","Boucle d'attente","Autre"]};
 const categories=Object.values(mediaGroups).flat();
 const zone='Europe/Paris';
 const dateFmt=new Intl.DateTimeFormat('fr-FR',{timeZone:zone,dateStyle:'short',timeStyle:'medium'});
@@ -78,25 +78,26 @@ $('publish').onclick=()=>run(async()=>{if(editing)throw Error('Terminer ou annul
 $('filter').oninput=renderMedia;
 for(const id of ['uploadCategory','editCategory']){for(const [group,list] of Object.entries(mediaGroups)){const g=document.createElement('optgroup');g.label=group;for(const c of list)g.append(new Option(c,c));$(id).append(g);}$(id).value='Autre';}
 $('upload').elements.namedItem('media').onchange=e=>{
-  const file=e.target.files[0];if(!file)return;const f=$('upload');if(!f.elements.namedItem('title').value)f.elements.namedItem('title').value=file.name.replace(/\.(webm|mp4)$/i,'');
-  const v=document.createElement('video');v.preload='metadata';const url=URL.createObjectURL(file);v.onloadedmetadata=()=>{if(Number.isFinite(v.duration))f.elements.namedItem('duration').value=Math.floor(v.duration*10)/10;URL.revokeObjectURL(url);};v.onerror=()=>URL.revokeObjectURL(url);v.src=url;
+  const file=e.target.files[0];if(!file)return;const f=$('upload');if(!f.elements.namedItem('title').value)f.elements.namedItem('title').value=file.name.replace(/\.(webm|mp4|mp3|wav|flac|ogg)$/i,'');
+  if(e.target.files.length>1){f.elements.namedItem('title').value='Import multiple';f.elements.namedItem('duration').value=1;return;}if(/\.(mp3|wav|flac|ogg)$/i.test(file.name))f.elements.namedItem('category').value='Morceau audio';const v=document.createElement(/\.(mp3|wav|flac|ogg)$/i.test(file.name)?'audio':'video');v.preload='metadata';const url=URL.createObjectURL(file);v.onloadedmetadata=()=>{if(Number.isFinite(v.duration))f.elements.namedItem('duration').value=Math.floor(v.duration*10)/10;URL.revokeObjectURL(url);};v.onerror=()=>URL.revokeObjectURL(url);v.src=url;
 };
 
 let activeUpload=null,stopUpload=false;
 $('uploadCancel').onclick=()=>{stopUpload=true;};
 function uploadPost(action,fields){return api(action,{method:'POST',body:fields instanceof FormData?fields:new URLSearchParams(fields)});}
+function batchDuration(file){return new Promise((resolve,reject)=>{const v=document.createElement(/\.(mp3|wav|flac|ogg)$/i.test(file.name)?'audio':'video'),url=URL.createObjectURL(file);let timer;const finish=(error)=>{clearTimeout(timer);const d=v.duration;v.removeAttribute('src');v.load();URL.revokeObjectURL(url);error||!Number.isFinite(d)?reject(Error('Durée illisible : '+file.name)):resolve(Math.floor(d*10)/10);};v.preload='metadata';v.onloadedmetadata=()=>finish(false);v.onerror=()=>finish(true);timer=setTimeout(()=>finish(true),15000);v.src=url;});}
 $('upload').onsubmit=e=>{e.preventDefault();run(async()=>{
- const f=$('upload'),p=$('progress'),file=f.elements.namedItem('media').files[0];
+ const f=$('upload'),p=$('progress'),files=Array.from(f.elements.namedItem('media').files);if(!files.length)throw Error('Choisir des fichiers');stopUpload=false;let done=0;for(const file of files){if(stopUpload)break;const multi=files.length>1;const detected=multi?await batchDuration(file):Number(f.elements.namedItem('duration').value);if(!Number.isFinite(detected)||detected<=0)throw Error('Durée illisible : '+file.name);
  if(!file||file.size<4||file.size>1073741824)throw Error('Choisir un fichier WebM ou MP4 de 1 Gio maximum');
  // Fingerprint the selected file before using a locally stored resume token.
  const sample=await file.slice(0,65536).arrayBuffer(),tail=await file.slice(Math.max(0,file.size-65536)).arrayBuffer();
  const signature=new Uint8Array(sample.byteLength+tail.byteLength);signature.set(new Uint8Array(sample));signature.set(new Uint8Array(tail),sample.byteLength);
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',signature)),n=>n.toString(16).padStart(2,'0')).join('');
  const key='rtfa-upload:'+file.size+':'+hash;
- const format=file.name.split('.').pop().toLowerCase();if(!['webm','mp4'].includes(format))throw Error('Format non accepté');
- const fields={format,title:f.elements.namedItem('title').value,category:f.elements.namedItem('category').value,duration:f.elements.namedItem('duration').value,size:String(file.size)};
+ const format=file.name.split('.').pop().toLowerCase();if(!['webm','mp4','mp3','wav','flac','ogg'].includes(format))throw Error('Format non accepté');
+ const fields={format,title:multi?file.name.replace(/\.[^.]+$/,'').slice(0,200):f.elements.namedItem('title').value,category:multi&&/\.(mp3|wav|flac|ogg)$/i.test(file.name)?'Morceau audio':f.elements.namedItem('category').value,duration:String(detected),size:String(file.size)};
  let saved=null;try{saved=JSON.parse(localStorage.getItem(key));}catch{}
- stopUpload=false;p.hidden=false;p.value=0;$('uploadCancel').hidden=false;
+ p.hidden=false;p.value=0;$('uploadCancel').hidden=false;
  try{
   let state;
   if(saved&&saved.id&&JSON.stringify(saved.fields)===JSON.stringify(fields)){
@@ -111,8 +112,9 @@ $('upload').onsubmit=e=>{e.preventDefault();run(async()=>{
    p.value=100*offset/file.size;$('uploadStatus').textContent=(offset/1048576).toFixed(1)+' / '+(file.size/1048576).toFixed(1)+' Mio';
   }
   if(stopUpload){notify('Import suspendu : sélectionner le même fichier et les mêmes métadonnées pour reprendre.');return;}
-  await uploadPost('upload-finish',{id:activeUpload});try{localStorage.removeItem(key);}catch{}f.reset();await load({keepDraft:dirty||!!editing});notify('Média importé');
- }finally{activeUpload=null;p.hidden=true;$('uploadCancel').hidden=true;}
+  await uploadPost('upload-finish',{id:activeUpload});try{localStorage.removeItem(key);}catch{}done++;$('uploadStatus').textContent=done+'/'+files.length+' importés';
+ }finally{activeUpload=null;p.hidden=true;$('uploadCancel').hidden=true;}}
+ if(done===files.length)f.reset();await load({keepDraft:dirty||!!editing});notify(done+'/'+files.length+' médias importés');
 });};
 $('metadata').onsubmit=e=>{e.preventDefault();run(async()=>{await api('metadata',{method:'POST',body:new FormData($('metadata'))});$('metadata').hidden=true;await load({keepDraft:dirty});notify('Métadonnées enregistrées');});};
 $('cancelEdit').onclick=()=>$('metadata').hidden=true;
