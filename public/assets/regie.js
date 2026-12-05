@@ -34,10 +34,11 @@ function renderEntries(){
   entries.sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));renderTimeline();$('entries').replaceChildren();$('entryCount').textContent=entries.length;
   for(const [i,e] of entries.entries()){
     const tr=document.createElement('tr');cell(tr,dateFmt.format(new Date(e.start)));cell(tr,dateFmt.format(new Date(Date.parse(e.start)+e.duration*1000)));cell(tr,e.title);cell(tr,duration(e.duration));
-    const td=cell(tr,'');td.append(button('Modifier',()=>{if(pending)return;if(editing&&editing!==e&&!confirm('Abandonner cette modification ?'))return; $('pick').value=e.file;$('start').value=localInput(new Date(e.start));$('title').value=e.title;$('duration').value=e.duration;editing=e;$('entrySubmit').textContent='Enregistrer la modification';$('cancelEntry').hidden=false;$('title').focus();notify('Modifier les champs puis enregistrer.');}),button('Retirer',()=>{if(pending)return;if(editing===e)cancelEntryEdit();entries.splice(i,1);setDirty(true);renderEntries();}));
+    const td=cell(tr,'');td.append(button('Modifier',()=>{if(pending)return;if(editing&&editing!==e&&!confirm('Abandonner cette modification ?'))return; $('pick').value=e.file;$('start').value=localInput(new Date(e.start));$('title').value=e.title;$('duration').value=e.duration;$('entryOffset').value=e.offset||0;$('entryFade').value=e.fade||0;editing=e;$('entrySubmit').textContent='Enregistrer la modification';$('cancelEntry').hidden=false;$('title').focus();notify('Modifier les champs puis enregistrer.');}),button('Retirer',()=>{if(pending)return;if(editing===e)cancelEntryEdit();entries.splice(i,1);setDirty(true);renderEntries();}));
     $('entries').append(tr);
   }
   if(!entries.length){const tr=document.createElement('tr');const td=cell(tr,'Aucun programme planifié — la mire reste à l’antenne.');td.colSpan=5;$('entries').append(tr);}
+  trafficViews();
 }
 function renderMedia(){
   const selected=$('pick').value;$('pick').replaceChildren();
@@ -56,7 +57,7 @@ async function load({keepDraft=false}={}){
   const data=await api('state');csrf=data.csrf;media=data.media;
   templates=data.templates||[];renderTemplates();if(!keepDraft){cancelEntryEdit();entries=data.entries;revision=data.revision;setDirty(false);}
   clockDelta=data.serverTime*1000-Date.now();$('limit').textContent='Limite PHP : '+data.uploadLimit;
-  showWorkspace();renderMedia();renderEntries();renderOperations(data);renderStudio(data);renderAccounts(data);
+  showWorkspace();renderMedia();renderEntries();renderOperations(data);renderStudio(data);renderAccounts(data);trafficMedia();
 }
 async function run(fn){if(pending)return;pending=true;$('publish').disabled=true;try{await fn();}catch(e){notify(e.message,true);}finally{pending=false;$('publish').disabled=!dirty;}}
 $('loginForm').addEventListener('submit',e=>{e.preventDefault();run(async()=>{const f=e.currentTarget||$('loginForm');await api('login',{method:'POST',body:new FormData(f)});f.reset();await load();notify('Régie ouverte');});});
@@ -66,8 +67,8 @@ $('pick').onchange=()=>{const m=media.find(m=>m.file===$('pick').value);if(m){$(
 $('start').value=localInput(new Date(Date.now()+300000));
 $('chain').onclick=()=>{const end=Math.max(Date.now(),...entries.map(e=>Date.parse(e.start)+e.duration*1000));$('start').value=localInput(new Date(Math.ceil(end/1000)*1000));};
 $('addEntry').onsubmit=e=>{e.preventDefault();if(pending)return;try{
-  const entry={file:$('pick').value,title:$('title').value.trim(),start:parisInstant($('start').value),duration:Number($('duration').value)};
-  if(!entry.title||!entry.file||!Number.isFinite(entry.duration)||entry.duration<=0)throw Error('Compléter les champs');
+  const entry={file:$('pick').value,title:$('title').value.trim(),start:parisInstant($('start').value),duration:Number($('duration').value),offset:Number($('entryOffset').value),fade:Number($('entryFade').value)};
+  if(!entry.title||!entry.file||!Number.isFinite(entry.duration)||entry.duration<=0||!Number.isFinite(entry.offset)||entry.offset<0||!Number.isFinite(entry.fade)||entry.fade<0||entry.fade>5||entry.fade*2>entry.duration)throw Error('Compléter les champs et vérifier le fondu');const selectedMedia=media.find(m=>m.file===entry.file);if(selectedMedia?.duration&&entry.offset+entry.duration>selectedMedia.duration+0.001)throw Error('Point de sortie au-delà de la durée du média');
   const start=Date.parse(entry.start),end=start+entry.duration*1000;
   if(entries.some(p=>p!==editing&&start<Date.parse(p.start)+p.duration*1000&&end>Date.parse(p.start)))throw Error('Chevauchement : le créneau est déjà occupé');
   if(editing){const i=entries.indexOf(editing);if(i<0)throw Error('Créneau modifié entre-temps');entries[i]=entry;}else entries.push(entry);cancelEntryEdit();setDirty(true);renderEntries();$('start').value=localInput(new Date(Math.ceil(end/1000)*1000));notify('Programme ajouté au brouillon');
@@ -163,13 +164,13 @@ $('newStory').onclick=()=>$('newsForm').reset();
 $('prompter').onclick=()=>{const w=window.open('','_blank');if(!w){notify('Autoriser les fenêtres contextuelles',true);return;}w.opener=null;w.document.title='RTFA — Téléprompteur';const body=w.document.body;body.style.cssText='background:#000;color:#fff;font:42px/1.6 sans-serif;padding:7vw;white-space:pre-wrap';body.textContent=$('newsForm').elements.namedItem('script').value;};
 setInterval(()=>{$('remaining').textContent=liveProgram?'Temps restant : '+duration(Math.max(0,liveProgram.end-(Date.now()+clockDelta)/1000)):'Hors programmes';},250);
 
-function cancelEntryEdit(){editing=null;$('entrySubmit').textContent='Ajouter';$('cancelEntry').hidden=true;}
+function cancelEntryEdit(){editing=null;$('entryOffset').value=0;$('entryFade').value=0;$('entrySubmit').textContent='Ajouter';$('cancelEntry').hidden=true;}
 $('cancelEntry').onclick=cancelEntryEdit;
 $('sourceDay').value=localInput(new Date()).slice(0,10);
 $('templateStart').value=localInput(new Date(Date.now()+300000));
 function sourceEntries(){const day=$('sourceDay').value;const selected=entries.filter(e=>localInput(new Date(e.start)).slice(0,10)===day);if(!selected.length)throw Error('Aucun programme pour cette journée');return selected;}
-function relative(items){const origin=Date.parse(items[0].start);return items.map(e=>({file:e.file,title:e.title,duration:e.duration,offset:(Date.parse(e.start)-origin)/1000}));}
-function insertRelative(items){if(editing)throw Error('Terminer la modification en cours');const start=Date.parse(parisInstant($('templateStart').value));const next=items.map(e=>({file:e.file,title:e.title,duration:e.duration,start:new Date(start+e.offset*1000).toISOString()}));if(entries.length+next.length>5000)throw Error('Limite du conducteur');const all=[...entries,...next].sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));for(let i=1;i<all.length;i++)if(Date.parse(all[i].start)<Date.parse(all[i-1].start)+all[i-1].duration*1000)throw Error('Chevauchement : aucun changement effectué');entries=all;setDirty(true);renderEntries();notify(next.length+' programmes ajoutés au brouillon');}
+function relative(items){const origin=Date.parse(items[0].start);return items.map(e=>({file:e.file,title:e.title,duration:e.duration,sourceOffset:e.offset||0,fade:e.fade||0,offset:(Date.parse(e.start)-origin)/1000}));}
+function insertRelative(items){if(editing)throw Error('Terminer la modification en cours');const start=Date.parse(parisInstant($('templateStart').value));const next=items.map(e=>({file:e.file,title:e.title,duration:e.duration,offset:e.sourceOffset||0,fade:e.fade||0,start:new Date(start+e.offset*1000).toISOString()}));if(entries.length+next.length>5000)throw Error('Limite du conducteur');const all=[...entries,...next].sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));for(let i=1;i<all.length;i++)if(Date.parse(all[i].start)<Date.parse(all[i-1].start)+all[i-1].duration*1000)throw Error('Chevauchement : aucun changement effectué');entries=all;setDirty(true);renderEntries();notify(next.length+' programmes ajoutés au brouillon');}
 $('copyDay').onclick=()=>run(async()=>insertRelative(relative(sourceEntries())));
 function renderTemplates(){const select=$('templatePick'),old=select.value;select.replaceChildren(new Option('Sélectionner un modèle',''));for(const t of templates)select.add(new Option(t.name+' · '+t.entries.length+' programmes',t.id));if(templates.some(t=>t.id===old))select.value=old;}
 $('saveTemplate').onclick=()=>run(async()=>{const items=sourceEntries();const name=prompt('Nom du modèle de soirée');if(!name)return;await api('template-save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,entries:items})});await load({keepDraft:dirty||!!editing});notify('Modèle enregistré');});
