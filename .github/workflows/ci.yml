@@ -20,6 +20,8 @@ jobs:
       - run: php tests/schedule.php
       - run: php tests/planning.php
       - run: php tests/production.php
+      - run: python3 -m py_compile tools/prepare-broadcast.py tools/broadcast-sync.py
+      - run: php -l tools/publish-broadcast.php
       - run: node tests/traffic.cjs
       - run: node tests/timeline.cjs
       - run: node tests/music.cjs
