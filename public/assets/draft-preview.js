@@ -1,6 +1,9 @@
 'use strict';
 let previewScale=null,previewTime=null,previewRunning=false,previewAnchor=0,previewBase=0,previewEntry=null,previewBrand={};
 const draftVideo=$('draftVideo'),draftMire=$('draftMire'),draftGraphic=$('draftGraphic');
+function previewIdentityUrl(id){return typeof id==='string'&&/^[a-f0-9]{32}\.(png|jpg|webp)$/.test(id)?'/api/identity/'+id:'';}
+function previewLoadBrand(brand){previewBrand=brand||{};draftMire.src=previewIdentityUrl(previewBrand.mireImage)||'/assets/mire.svg';draftGraphic.dataset.kind='';if(previewTime!==null)previewRender(true);}
+draftMire.addEventListener('error',()=>{if(draftMire.getAttribute('src')!=='/assets/mire.svg')draftMire.src='/assets/mire.svg';});
 function previewUpdateHead(){if(previewScale){const {head,first,span}=previewScale;head.hidden=previewTime===null||previewTime<first||previewTime>first+span;head.style.left=((previewTime-first)/span*100)+'%';}}
 function previewSeek(t){if(!Number.isFinite(t))return;previewTime=t;previewBase=t;previewAnchor=performance.now();previewRender(true);}
 function previewPause(){previewRunning=false;draftVideo.pause();}
