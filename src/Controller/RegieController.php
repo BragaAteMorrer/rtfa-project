@@ -2,6 +2,7 @@
 namespace App\Controller;
 
 use App\Service\Schedule;
+use App\Service\Planning;
 use App\Service\Catalogue;
 use App\Service\TrafficImport;
 use App\Service\Audience;
@@ -39,7 +40,7 @@ final class RegieController
     private const ROLES=['director','programmer','operator','editor','journalist','technician','observer'];
     private const RIGHTS=[
         'director'=>['*'],
-        'programmer'=>['schedule','history','template-save','template-delete','traffic-import','catalogue-save','catalogue-import','catalogue-delete'],
+        'programmer'=>['schedule','history','template-save','template-delete','traffic-import','catalogue-save','catalogue-import','catalogue-delete','planning-save','planning-delete','profile-save'],
         'operator'=>['take','mode'],
         'editor'=>['news-save'],
         'journalist'=>['news-save'],
@@ -129,6 +130,7 @@ final class RegieController
             $audit=$this->library($var.'/audit.json');
             $templates=$this->library($var.'/templates.json');
             $catalogue=$this->library($var.'/catalogue.json');
+            $projects=$this->library($var.'/planning.json');$profile=$this->library($var.'/traffic-profile.json');
             $history=$this->library($var.'/schedule-history.json');
             $revision=hash('sha256',json_encode($entries,JSON_THROW_ON_ERROR));
             if($request->isMethod('GET') && $action==='supervision'){
@@ -148,7 +150,7 @@ final class RegieController
                     if(!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4)$/D',$name)||!is_file($path))continue;
                     $files[]=['file'=>$name,'title'=>$library[$name]['title']??$name,'category'=>$library[$name]['category']??'Autre','duration'=>$library[$name]['duration']??null,'bytes'=>filesize($path)];
                 }
-                return $this->response(['csrf'=>$csrf,'revision'=>$revision,'entries'=>$entries,'media'=>$files,'serverTime'=>microtime(true),'uploadLimit'=>ini_get('upload_max_filesize'),'mode'=>$mode,'history'=>array_map(fn($h)=>['id'=>$h['id'],'at'=>$h['at'],'count'=>count($h['entries'])],$history),'storageBytes'=>array_sum(array_column($files,'bytes')),'branding'=>$branding,'news'=>in_array($role,['director','editor','journalist'],true)?$news:[],'audit'=>$role==='director'?$audit:[],'templates'=>array_values($templates),'catalogue'=>array_values($catalogue),'catalogueRevision'=>hash('sha256',json_encode($catalogue,JSON_THROW_ON_ERROR)),'user'=>['username'=>$user['username'],'name'=>$user['name'],'role'=>$role,'rights'=>$rights],'accounts'=>$role==='director'?array_values(array_map(fn($u)=>array_intersect_key($u,array_flip(['username','name','role','enabled'])),$accounts)):[]]);
+                return $this->response(['csrf'=>$csrf,'revision'=>$revision,'entries'=>$entries,'media'=>$files,'serverTime'=>microtime(true),'uploadLimit'=>ini_get('upload_max_filesize'),'mode'=>$mode,'history'=>array_map(fn($h)=>['id'=>$h['id'],'at'=>$h['at'],'count'=>count($h['entries'])],$history),'storageBytes'=>array_sum(array_column($files,'bytes')),'branding'=>$branding,'news'=>in_array($role,['director','editor','journalist'],true)?$news:[],'audit'=>$role==='director'?$audit:[],'templates'=>array_values($templates),'projects'=>in_array('schedule',$rights,true)||in_array('*',$rights,true)?array_values($projects):[],'planningRevision'=>hash('sha256',json_encode($projects,JSON_THROW_ON_ERROR)),'trafficProfile'=>$profile,'catalogue'=>array_values($catalogue),'catalogueRevision'=>hash('sha256',json_encode($catalogue,JSON_THROW_ON_ERROR)),'user'=>['username'=>$user['username'],'name'=>$user['name'],'role'=>$role,'rights'=>$rights],'accounts'=>$role==='director'?array_values(array_map(fn($u)=>array_intersect_key($u,array_flip(['username','name','role','enabled'])),$accounts)):[]]);
             }
             if(!$request->isMethod('POST'))return $this->response(['error'=>'Méthode interdite'],405);
             $record=function(string $event,string $detail)use($var,&$audit,$user):void{
@@ -171,6 +173,30 @@ final class RegieController
                 $this->store($var.'/catalogue.json',$catalogue);
                 $record('CATALOGUE',$action.' / '.count($catalogue).' fiches');
                 return $this->response(['ok'=>true,'catalogue'=>array_values($catalogue),'catalogueRevision'=>hash('sha256',json_encode($catalogue,JSON_THROW_ON_ERROR))]);
+            }
+            if(in_array($action,['planning-save','planning-delete','profile-save'],true)){
+                $body=json_decode($request->getContent(),true,512,JSON_THROW_ON_ERROR);
+                if(!is_array($body))throw new \InvalidArgumentException('Projet invalide');
+                $exists=fn($file)=>is_file($media.'/'.$file);
+                if($action==='profile-save'){
+                    $profile=Planning::settings($body,$exists);$this->store($var.'/traffic-profile.json',$profile);
+                    return $this->response(['ok'=>true,'trafficProfile'=>$profile]);
+                }
+                if(($body['revision']??null)!==hash('sha256',json_encode($projects,JSON_THROW_ON_ERROR)))return $this->response(['error'=>'Projets modifiés : actualiser avant de sauvegarder'],409);
+                $id=$body['id']??'';
+                if(!is_string($id)||($id!==''&&!preg_match('/^[a-f0-9]{24}$/D',$id)))throw new \InvalidArgumentException('Identifiant invalide');
+                if($action==='planning-delete'){if(!isset($projects[$id]))throw new \InvalidArgumentException('Projet inconnu');unset($projects[$id]);}
+                else{
+                    $name=$body['name']??'';
+                    if(!is_string($name)||trim($name)===''||strlen($name)>100||(!isset($projects[$id])&&count($projects)>=30))throw new \InvalidArgumentException('Nom ou limite de projets invalide');
+                    $slots=Planning::slots($body['slots']??[],$exists);$draft=Schedule::validate($body['entries']??[]);
+                    if(count($draft)>5000)throw new \InvalidArgumentException('Conducteur trop volumineux');
+                    foreach($draft as $e)if(!Schedule::generated($e['file'])&&!$exists($e['file']))throw new \InvalidArgumentException('Média absent du brouillon');
+                    if($id==='')$id=bin2hex(random_bytes(12));elseif(!isset($projects[$id]))throw new \InvalidArgumentException('Projet inconnu');
+                    $projects[$id]=['id'=>$id,'name'=>trim($name),'slots'=>$slots,'entries'=>$draft,'settings'=>Planning::settings($body['settings']??[],$exists),'baseRevision'=>$body['baseRevision']??'','updated'=>gmdate('c')];
+                }
+                $this->store($var.'/planning.json',$projects);$record('PROJET',$action.' / '.$id);
+                return $this->response(['ok'=>true,'id'=>$id,'projects'=>array_values($projects),'planningRevision'=>hash('sha256',json_encode($projects,JSON_THROW_ON_ERROR))]);
             }
             if($action==='traffic-import'){
                 $file=$request->files->get('table');
@@ -414,6 +440,8 @@ final class RegieController
             if($action==='delete'){
                 $name=$request->request->get('file','');
                 if(!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4)$/D',$name)||!is_file($media.'/'.$name))throw new \InvalidArgumentException('Média inconnu');
+                foreach($projects as $project){foreach(array_merge($project['slots'],$project['entries']) as $item)if(($item['file']??null)===$name)throw new \InvalidArgumentException('Média utilisé dans un projet');if(in_array($name,$project['settings'],true))throw new \InvalidArgumentException('Média utilisé dans un profil de projet');}
+                if(in_array($name,$profile,true))throw new \InvalidArgumentException('Média utilisé dans la configuration');
                 foreach($catalogue as $item)if(($item['file']??null)===$name)throw new \InvalidArgumentException('Média associé au catalogue');
                 if($mode==='manual'&&($control['program']['file']??null)===$name)throw new \InvalidArgumentException('Média en diffusion');
                 foreach($entries as $e)if($e['file']===$name)throw new \InvalidArgumentException('Média référencé dans le conducteur');
