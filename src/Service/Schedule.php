@@ -6,7 +6,7 @@ final class Schedule
     {
         $out=[];
         foreach ($entries as $e) {
-            if (!is_array($e) || !is_string($e['title']??null) || trim($e['title'])==='' || strlen($e['title'])>200 || !is_string($e['file']??null) || (!in_array($e['file'],['@clock','@guide'],true)&&!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4|mp3|wav|flac|ogg)$/D',$e['file'])) || !is_string($e['start']??null) || !preg_match('/T.*(?:Z|[+-]\d{2}:\d{2})$/D',$e['start']) || !is_numeric($e['duration']??null)) throw new \InvalidArgumentException('Entrée invalide');
+            if (!is_array($e) || !is_string($e['title']??null) || trim($e['title'])==='' || strlen($e['title'])>200 || !is_string($e['file']??null) || (!in_array($e['file'],['@clock','@guide'],true)&&!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4|mkv|mp3|wav|flac|ogg)$/D',$e['file'])) || !is_string($e['start']??null) || !preg_match('/T.*(?:Z|[+-]\d{2}:\d{2})$/D',$e['start']) || !is_numeric($e['duration']??null)) throw new \InvalidArgumentException('Entrée invalide');
             $start=strtotime($e['start']); $duration=(float)$e['duration'];
             if ($start===false || !is_finite($duration) || $duration<=0 || $duration>86400) throw new \InvalidArgumentException('Horaire ou durée invalide');
             $entry=['title'=>trim($e['title']),'file'=>$e['file'],'start'=>gmdate('c',$start),'duration'=>$duration];
