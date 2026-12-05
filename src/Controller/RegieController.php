@@ -296,13 +296,28 @@ final class RegieController
                     $url=parse_url($radio);
                     if(strlen($radio)>2048||!filter_var($radio,FILTER_VALIDATE_URL)||!is_array($url)||($url['scheme']??'')!=='https'||empty($url['host'])||isset($url['user'])||isset($url['pass'])||isset($url['fragment']))throw new \InvalidArgumentException('Flux radio HTTPS direct attendu, sans identifiants');
                 }
-                $next+=['guideAudio'=>$branding['guideAudio']??null];
+                $next+=['guideAudio'=>$branding['guideAudio']??null,'guideBackground'=>$branding['guideBackground']??null,'clockBackground'=>$branding['clockBackground']??null];
+                foreach(['guideColor'=>'#ffffff','guideAccent'=>'#f2d89b','clockColor'=>'#ebebeb','clockAccent'=>'#f4c778','continuityBg'=>'#141b35'] as $key=>$default){
+                    $value=$request->request->get($key,$branding[$key]??$default);
+                    if(!preg_match('/^#[0-9a-fA-F]{6}$/D',$value))throw new \InvalidArgumentException('Couleur invalide');
+                    $next[$key]=$value;
+                }
+                foreach(['guideFont'=>['serif','sans-serif','monospace'],'clockStyle'=>['classic','minimal','numbers']] as $key=>$choices){
+                    $value=$request->request->get($key,$branding[$key]??$choices[0]);
+                    if(!in_array($value,$choices,true))throw new \InvalidArgumentException('Style invalide');
+                    $next[$key]=$value;
+                }
+                foreach(['guideSize'=>[80,130,100],'clockSize'=>[50,85,78],'guideVolume'=>[0,100,80],'clockVolume'=>[0,100,55]] as $key=>[$min,$max,$default]){
+                    $value=filter_var($request->request->get($key,(string)($branding[$key]??$default)),FILTER_VALIDATE_INT);
+                    if($value===false||$value<$min||$value>$max)throw new \InvalidArgumentException('Réglage hors limites');
+                    $next[$key]=$value;
+                }
                 $next+=['mireAudio'=>$audioMode,'mireRadio'=>$radio,'mireFrequency'=>$frequency,'mireVolume'=>$volume];
                 $dir=$var.'/identity';
                 if(!is_dir($dir)&&!mkdir($dir,0700,true)&&!is_dir($dir))throw new \RuntimeException('Stockage indisponible');
                 $new=[];
                 try{
-                    foreach(['logoImage','mireImage'] as $field){
+                    foreach(['logoImage','mireImage','guideBackground','clockBackground'] as $field){
                         if($request->request->get('remove_'.$field)==='1')$next[$field]=null;
                         $file=$request->files->get($field);
                         if(!$file)continue;
@@ -325,9 +340,9 @@ final class RegieController
                     }
                     $this->store($var.'/branding.json',$next);
                 }catch(\Throwable $e){foreach($new as $id)@unlink($dir.'/'.$id);throw $e;}
-                foreach(['logoImage','mireImage','guideAudio'] as $field){
+                foreach(['logoImage','mireImage','guideAudio','guideBackground','clockBackground'] as $field){
                     $old=$branding[$field]??null;
-                    if(is_string($old)&&$old!==$next[$field]&&preg_match('/^[a-f0-9]{32}\.(png|jpg|webp|mp3|wav|ogg)$/D',$old)&&!in_array($old,[$next['logoImage'],$next['mireImage'],$next['guideAudio']],true))@unlink($dir.'/'.$old);
+                    if(is_string($old)&&$old!==$next[$field]&&preg_match('/^[a-f0-9]{32}\.(png|jpg|webp|mp3|wav|ogg)$/D',$old)&&!in_array($old,[$next['logoImage'],$next['mireImage'],$next['guideAudio'],$next['guideBackground'],$next['clockBackground']],true))@unlink($dir.'/'.$old);
                 }
                 $record('HABILLAGE','Paramètres publiés');
                 return $this->response(['ok'=>true]);
