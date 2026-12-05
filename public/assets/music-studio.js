@@ -2,7 +2,7 @@
 function musicBuild(pool,options,random=Math.random){
  const {start,seconds,title,intro,outro,fade,order='random',repeat=false}=options;
  if(!Number.isFinite(start)||start%1000!==0||!Number.isInteger(seconds)||seconds<60||seconds>21600||typeof title!=='string'||!title.trim()||title.length>160||!Number.isFinite(fade)||fade<0||fade>5)throw Error('Paramètres musicaux invalides');
- const valid=m=>m&&/^[a-zA-Z0-9_-]+\.(mp4|webm|mp3|wav|flac|ogg)$/.test(m.file)&&Number.isFinite(Number(m.duration))&&m.duration>=1;
+ const valid=m=>m&&/^[a-zA-Z0-9_-]+\.(mp4|webm|mkv|mp3|wav|flac|ogg)$/.test(m.file)&&Number.isFinite(Number(m.duration))&&m.duration>=1;
  if((intro&&!valid(intro))||(outro&&!valid(outro)))throw Error('Générique invalide');
  const candidates=[...new Map(pool.filter(valid).filter(m=>m.file!==intro?.file&&m.file!==outro?.file).map(m=>[m.file,m])).values()];
  if(order==='alphabetical')candidates.sort((a,b)=>a.title.localeCompare(b.title,'fr'));else if(order==='random')for(let i=candidates.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[candidates[i],candidates[j]]=[candidates[j],candidates[i]];}
