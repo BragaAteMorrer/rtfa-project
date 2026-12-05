@@ -1,1 +1,1 @@
-RTFA v0.10.1-alpha — pilotage IPTV et synchronisation SSH
+RTFA v0.10.2-alpha — rendu de continuité HLS
