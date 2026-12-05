@@ -2,6 +2,7 @@
 namespace App\Controller;
 
 use App\Service\Schedule;
+use App\Service\TrafficImport;
 use App\Service\Audience;
 use Symfony\Component\HttpFoundation\{Request,JsonResponse};
 
@@ -36,7 +37,7 @@ final class RegieController
     private const ROLES=['director','programmer','operator','editor','journalist','technician','observer'];
     private const RIGHTS=[
         'director'=>['*'],
-        'programmer'=>['schedule','history','template-save','template-delete'],
+        'programmer'=>['schedule','history','template-save','template-delete','traffic-import'],
         'operator'=>['take','mode'],
         'editor'=>['news-save'],
         'journalist'=>['news-save'],
@@ -151,6 +152,12 @@ final class RegieController
                 array_unshift($audit,['at'=>gmdate('c'),'event'=>$event,'detail'=>$detail,'actor'=>$user['username']?:'root']);
                 $this->store($var.'/audit.json',array_slice($audit,0,500));
             };
+            if($action==='traffic-import'){
+                $file=$request->files->get('table');
+                $sheet=filter_var($request->request->get('sheet','1'),FILTER_VALIDATE_INT);
+                if(!$file instanceof \Symfony\Component\HttpFoundation\File\UploadedFile||!$file->isValid()||$sheet===false||$sheet<1||$sheet>100)throw new \InvalidArgumentException('Tableau invalide');
+                return $this->response(['rows'=>TrafficImport::read($file->getPathname(),strtolower($file->getClientOriginalExtension()),$sheet)]);
+            }
             if($action==='account-save'){
                 $username=strtolower(trim($request->request->get('username','')));
                 $name=trim($request->request->get('name',''));
