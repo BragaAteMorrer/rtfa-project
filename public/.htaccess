@@ -9,6 +9,10 @@ RewriteRule ^ index.php [L]
 <IfModule mod_mime.c>
 AddType video/webm .webm
 AddType video/mp4 .mp4
+AddType audio/mpeg .mp3
+AddType audio/wav .wav
+AddType audio/flac .flac
+AddType audio/ogg .ogg
 </IfModule>
 
 <IfModule mod_headers.c>
