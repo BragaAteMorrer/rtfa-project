@@ -25,6 +25,11 @@ jobs:
           php-version: '8.5'
           extensions: zip, simplexml, fileinfo
           tools: composer:v2
+      - name: Install local-render test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python3 -m pip install Pillow tzdata
       - name: Build and verify
         run: |
           set -euo pipefail
@@ -38,7 +43,8 @@ jobs:
           node tests/music.cjs
           php tests/planning.php
           php tests/production.php
-          python3 -m py_compile tools/prepare-broadcast.py tools/broadcast-sync.py
+          python3 -m py_compile tools/prepare-broadcast.py tools/broadcast-sync.py tools/broadcast-continuity.py
+          python3 tests/broadcast-smoke.py
           bash -n deploy/o2switch.sh
           bash tests/http-smoke.sh
           tar -czf /tmp/rtfa-release.tar.gz composer.json composer.lock config public src tests tools vendor
