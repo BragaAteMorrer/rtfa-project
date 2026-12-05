@@ -58,7 +58,7 @@ async function load({keepDraft=false}={}){
   const data=await api('state');csrf=data.csrf;media=data.media;
   templates=data.templates||[];renderTemplates();if(!keepDraft){resetTimelineHistory();cancelEntryEdit();entries=data.entries;revision=data.revision;setDirty(false);}
   clockDelta=data.serverTime*1000-Date.now();$('limit').textContent='Limite PHP : '+data.uploadLimit;
-  previewLoadBrand(data.branding);showWorkspace();renderAccounts(data);renderMedia();renderEntries();renderOperations(data);renderStudio(data);trafficMedia();catalogueRender(data);identityPreviewLoad(data.branding);musicLoad();studioLoad(data);
+  previewLoadBrand(data.branding);showWorkspace();renderAccounts(data);renderMedia();renderEntries();renderOperations(data);renderStudio(data);trafficMedia();catalogueRender(data);identityPreviewLoad(data.branding);musicLoad();studioLoad(data);productionRender(data);
 }
 async function run(fn){if(pending)return;pending=true;$('publish').disabled=true;try{await fn();}catch(e){notify(e.message,true);}finally{pending=false;$('publish').disabled=!dirty;}}
 $('loginForm').addEventListener('submit',e=>{e.preventDefault();run(async()=>{const f=e.currentTarget||$('loginForm');await api('login',{method:'POST',body:new FormData(f)});f.reset();await load();notify('Régie ouverte');});});
@@ -182,7 +182,7 @@ function renderAccounts(data){
  $('operatorName').textContent=currentOperator.name;
  $('profileInfo').textContent=currentOperator.name+' · '+currentOperator.role+(currentOperator.username?' · '+currentOperator.username:' · Mot de passe administré depuis le terminal');
  $('passwordForm').hidden=!currentOperator.username;
- const tabRights={catalogue:'catalogue-save',supervision:null,schedule:'schedule',library:'metadata',monitor:null,operations:'mode',newsroom:'news-save',identity:'branding',audit:'*',accounts:'*',profile:null};
+ const tabRights={production:'production-save',catalogue:'catalogue-save',supervision:null,schedule:'schedule',library:'metadata',monitor:null,operations:'mode',newsroom:'news-save',identity:'branding',audit:'*',accounts:'*',profile:null};
  for(const b of document.querySelectorAll('nav button[data-tab]')){
   const right=tabRights[b.dataset.tab];b.hidden=b.dataset.tab==='supervision'?!['director','operator','technician'].includes(currentOperator.role):!!right&&!allowed(right);
  }
