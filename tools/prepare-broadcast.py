@@ -10,6 +10,8 @@ import re
 import subprocess
 import tempfile
 import uuid
+import importlib
+continuity=importlib.import_module('broadcast-continuity')
 
 def stamp(s):
     d = dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
@@ -32,7 +34,17 @@ def main():
     p.add_argument("--out", required=True, type=Path)
     p.add_argument("--allow-static-continuity", action="store_true",
                    help="Explicitly replace generated clock and guide with the test card")
+    p.add_argument("--branding",type=Path)
+    p.add_argument("--identity-dir",type=Path,default=Path("."))
+    p.add_argument("--library",type=Path)
+    p.add_argument("--profile",type=Path)
     args = p.parse_args()
+    branding=json.loads(args.branding.read_text(encoding="utf-8")) if args.branding else {}
+    library=json.loads(args.library.read_text(encoding="utf-8")) if args.library else {}
+    profile=json.loads(args.profile.read_text(encoding="utf-8")) if args.profile else {}
+    mire=continuity.asset(branding,"mireImage",args.identity_dir) or args.mire
+    if branding.get("mireAudio")=="radio" and not args.allow_static_continuity:
+        raise ValueError("Live radio cannot be pre-encoded; use explicit test mode or choose silent/tone mire")
     start = int(stamp(args.start))
     if not math.isfinite(args.hours) or not 0 < args.hours <= 24:
         p.error("Window must be between 0 and 24 hours")
@@ -52,54 +64,92 @@ def main():
         if a1 < cursor:
             raise ValueError("Overlapping schedule")
         if a1 > cursor:
-            blocks.append((None, a1-cursor, 0))
+            blocks.append((None, a1-cursor, 0, None, cursor, 0))
         file = e["file"]
         if file in ("@clock", "@guide"):
-            if not args.allow_static_continuity:
-                raise ValueError("Generated clock/guide not rendered yet; use --allow-static-continuity only for a test broadcast")
-            blocks.append((None, b1-a1, 0))
+            blocks.append((None,b1-a1,0,e,a1,a1-a))
         else:
             if not re.fullmatch(r"[a-zA-Z0-9_-]+\.(mp4|webm|mkv|mp3|wav|flac|ogg)", file):
                 raise ValueError("Invalid media filename")
             path = args.media / file
             if not path.is_file():
                 raise FileNotFoundError(path)
-            blocks.append((path, b1-a1, float(e.get("offset", 0))+a1-a))
+            blocks.append((path, b1-a1, float(e.get("offset", 0))+a1-a,e,a1,a1-a))
         cursor = b1
     if cursor < end:
-        blocks.append((None, end-cursor, 0))
+        blocks.append((None, end-cursor, 0, None, cursor, 0))
     ident = uuid.uuid4().hex
     target = args.out / "broadcast" / ident
     target.mkdir(parents=True, exist_ok=False)
     durations, breaks = [], []
     with tempfile.TemporaryDirectory() as temp:
         tmp = Path(temp)
-        for n, (path, seconds, offset) in enumerate(blocks):
+        for n, (path, seconds, offset,entry,absolute,elapsed) in enumerate(blocks):
             if seconds < .04:
                 raise ValueError("Block shorter than one video frame")
             kinds = streams(path) if path else set()
             command = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y"]
-            if path and "video" in kinds:
+            generated=entry and entry["file"] in ("@clock","@guide")
+            clean=not entry or entry.get("hideLogo",False) or entry["file"] in (profile.get("opening"),profile.get("closing")) or library.get(entry["file"],{}).get("category") in ("Générique d'ouverture","Générique de fermeture") or bool(re.search(r"(ouverture|fermeture)\s+(d[’']\s*)?antenne",entry.get("title",""),re.I))
+            audio_only=path and "video" not in kinds
+            overlay=tmp/"logo.png"
+            continuity.logo_layer(branding,args.identity_dir).save(overlay)
+            frame_dir=tmp/f"frames{n}"
+            if generated:
+                frame_dir.mkdir()
+                for second in range(math.ceil(seconds)):
+                    if entry["file"]=="@clock":
+                        frame=continuity.clock_frame(branding,args.identity_dir,absolute+second)
+                    else:
+                        frame=continuity.guide_frame(branding,args.identity_dir,entry,elapsed+second)
+                    frame.save(frame_dir/f"frame{second:06d}.png")
+                command += ["-framerate","1","-i",str(frame_dir/"frame%06d.png")]
+                video="0:v:0";audio="1:a:0"
+                guide_audio=continuity.asset(branding,"guideAudio",args.identity_dir)
+                if entry["file"]=="@clock":
+                    volume=max(0,min(100,float(branding.get("clockVolume",55))))/1000
+                    command += ["-f","lavfi","-i",f"aevalsrc={volume}*sin(2*PI*1000*t)*lt(mod(t\\,1)\\,0.09):s=48000"]
+                elif guide_audio:
+                    command += ["-stream_loop","-1","-i",str(guide_audio)]
+                else:
+                    command += ["-f","lavfi","-i","anullsrc=r=48000:cl=stereo"]
+            elif path and "video" in kinds:
                 command += ["-ss", str(offset), "-i", str(path)]
                 video = "0:v:0"
                 audio = "0:a:0" if "audio" in kinds else "1:a:0"
                 if "audio" not in kinds:
                     command += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
             else:
-                command += ["-loop", "1", "-framerate", "25", "-i", str(args.mire)]
+                image=mire
+                if audio_only:
+                    image=tmp/"music.png"
+                    continuity.music_frame(branding,args.identity_dir,entry["title"]).save(image)
+                command += ["-loop", "1", "-framerate", "25", "-i", str(image)]
                 video = "0:v:0"
                 audio = "1:a:0"
                 if path and "audio" in kinds:
                     command += ["-ss", str(offset), "-i", str(path)]
+                elif not entry and branding.get("mireAudio")=="tone":
+                    hz=int(branding.get("mireFrequency",1000));hz=hz if hz in (400,440,800,1000) else 1000
+                    volume=max(0,min(100,float(branding.get("mireVolume",15))))/1000
+                    command += ["-f","lavfi","-i",f"aevalsrc={volume}*sin(2*PI*{hz}*t):s=48000"]
                 else:
                     command += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
             playlist = tmp / f"block{n:05d}.m3u8"
             first = len(durations)
             if first:
                 breaks.append(first)
-            command += ["-map", video, "-map", audio, "-t", str(seconds),
-                        "-vf", "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25,tpad=stop_mode=clone:stop_duration=10",
-                        "-af", "apad", "-c:v", "libx264", "-preset", "veryfast",
+            vf="scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25,tpad=stop_mode=clone:stop_duration=10"
+            af="apad"
+            if generated and entry["file"]=="@guide":af+=",volume="+str(max(0,min(100,float(branding.get("guideVolume",80))))/100)
+            if entry and not generated:
+                fade=min(float(entry.get("fade",0)),seconds/2)
+                if fade>0 and elapsed==0:vf+=f",fade=t=in:st=0:d={fade}";af+=f",afade=t=in:st=0:d={fade}"
+                if fade>0 and elapsed+seconds>=float(entry["duration"])-.001:vf+=f",fade=t=out:st={seconds-fade}:d={fade}";af+=f",afade=t=out:st={seconds-fade}:d={fade}"
+            if not clean:
+                command += ["-i",str(overlay),"-filter_complex_threads","1","-filter_complex",f"[{video}]{vf}[base];[base][2:v]overlay=0:0:format=auto[vout]","-map","[vout]"] if audio.startswith("1:") else ["-i",str(overlay),"-filter_complex_threads","1","-filter_complex",f"[{video}]{vf}[base];[base][1:v]overlay=0:0:format=auto[vout]","-map","[vout]"]
+            else:command += ["-map",video,"-vf",vf]
+            command += ["-map", audio, "-t", str(seconds), "-af",af, "-c:v", "libx264", "-preset", "veryfast",
                         "-pix_fmt", "yuv420p", "-b:v", "1500k", "-maxrate", "1800k",
                         "-bufsize", "3600k", "-g", "150", "-keyint_min", "150",
                         "-sc_threshold", "0", "-c:a", "aac", "-b:a", "96k",
