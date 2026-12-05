@@ -140,8 +140,10 @@ function trafficCompile(slots,settings,catalog){
   }
   const special=slot.type==='opening'?opening:slot.type==='closing'?closing:null;
   if(special){const len=Math.floor(special.duration);if(len>slot.duration)throw Error('Générique trop long : '+slot.title);if(slot.type==='opening'){add(special,special.title,start,len);gap(start+len,end);}else{gap(start,end-len);add(special,special.title,end-len,len);}continue;}
-  const m=byFile.get(slot.file)||fallback;if(!m)throw Error('Aucun média pour '+slot.title);
-  const replacement=!byFile.has(slot.file);if(replacement)notes.push('Remplacement : '+slot.title);
+  const linked=typeof catalogue!=='undefined'?catalogue.find(x=>x.id===slot.catalogId&&['confirme','confirmes','autorise','autorises','acquis'].includes(norm(x.rights)))?.file:null;
+  const selected=slot.file||linked;
+  const m=byFile.get(selected)||fallback;if(!m)throw Error('Aucun média pour '+slot.title);
+  const replacement=!byFile.has(selected);if(replacement)notes.push('Remplacement : '+slot.title);
   const content=Math.floor(m.duration);if(content<1)throw Error('Durée manquante : '+slot.title);
   if(!replacement&&content>slot.duration)throw Error('Programme trop long : '+slot.title+' (dépassement '+duration(content-slot.duration)+')');
   let offset=0,cursor=start,remaining=Math.min(content,slot.duration);
