@@ -7,10 +7,11 @@ function previewPause(){previewRunning=false;draftVideo.pause();}
 function previewRender(force=false){
  if(previewTime===null)return;
  if(previewRunning)previewTime=previewBase+performance.now()-previewAnchor;
- const e=entries.find(x=>Date.parse(x.start)<=previewTime&&previewTime<Date.parse(x.start)+x.duration*1000);
+ const within=x=>Date.parse(x.start)<=previewTime&&previewTime<Date.parse(x.start)+x.duration*1000;
+ const slot=trafficDraft.find(within);const linked=slot&&media.find(m=>m.file===slot.file);const e=entries.find(within)||(slot?{...slot,file:linked&&previewTime<Date.parse(slot.start)+linked.duration*1000?linked.file:'@missing'}:null);
  const changed=e!==previewEntry;previewEntry=e;
  $('draftTime').value=localInput(new Date(previewTime));$('draftStatus').textContent=clockFmt.format(new Date(previewTime))+' · '+(e?.title||'Mire');previewUpdateHead();
- const video=e&&!['@guide','@clock'].includes(e.file);
+ const video=e&&!['@guide','@clock','@missing'].includes(e.file);
  draftVideo.hidden=!video;draftMire.hidden=!!e;draftGraphic.hidden=!e||!!video;
  if(video){
   const src='/media/'+encodeURIComponent(e.file);
@@ -32,7 +33,7 @@ function previewRender(force=false){
     draftGraphic.append(dial);draftGraphic.dataset.kind='clock';
    }
    for(const [id,angle] of [['draftHour',(h%12+m/60)*30],['draftMinute',(m+s/60)*6],['draftSecond',s*6]])$(id).setAttribute('transform','rotate('+angle+' 100 100)');
-  }else if(e?.file==='@guide'){
+  }else if(e?.file==='@missing'){draftGraphic.dataset.kind='missing';draftGraphic.textContent=slot.title+' — '+(linked?'Fin du média associé':'Média à associer');}else if(e?.file==='@guide'){
    const count=Math.min(e.lines.length,Math.floor((previewTime-Date.parse(e.start))/1000/Math.max(.5,(e.duration-2)/e.lines.length))+1),page=Math.floor(Math.max(0,count-1)/7),key=e.start+':'+count;
    if(draftGraphic.dataset.kind!==key){draftGraphic.dataset.kind=key;draftGraphic.replaceChildren();const title=document.createElement('h3');title.textContent='AU PROGRAMME AUJOURD’HUI';draftGraphic.append(title);for(const line of e.lines.slice(page*7,count)){const row=document.createElement('p');row.textContent=line.time+' — '+line.title;draftGraphic.append(row);}}
   }
