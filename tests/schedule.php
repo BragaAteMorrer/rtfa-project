@@ -10,3 +10,18 @@ check(Schedule::current($list,$t-1,fn()=>true)===null);
 check(Schedule::current($list,$t,fn()=>false)===null);
 foreach([[$e,$e],[array_replace($e,['file'=>'../secret.webm'])],[array_replace($e,['duration'=>0])]] as $bad){try{Schedule::validate($bad);throw new RuntimeException('Invalid input accepted');}catch(InvalidArgumentException){}}
 echo "Schedule tests OK\n";
+
+$guide=['file'=>'@guide','title'=>'Présentation','start'=>gmdate('c',$t-75),'duration'=>60,'lines'=>[['time'=>'20:00','title'=>'Journal']]];
+$clock=['file'=>'@clock','title'=>'Horloge','start'=>gmdate('c',$t-15),'duration'=>15];
+$continuity=Schedule::validate([$guide,$clock,$e]);
+check(Schedule::current($continuity,$t-75,fn()=>false)['kind']==='guide');
+check(Schedule::current($continuity,$t-15,fn()=>false)['kind']==='clock');
+check(Schedule::current($continuity,$t-0.01,fn()=>false)['kind']==='clock');
+check(Schedule::current($continuity,$t,fn()=>true)['kind']==='video');
+check(Schedule::current($continuity,$t-75,fn()=>false)['lines'][0]['time']==='20:00');
+$edit=Schedule::validate([array_replace($e,['offset'=>120,'fade'=>1])]);
+check(Schedule::current($edit,$t,fn()=>true)['offset']===120.0);
+foreach([array_replace($guide,['lines'=>[]]),array_replace($guide,['lines'=>[['time'=>'24:01','title'=>'Invalid']]]),array_replace($e,['fade'=>6]),array_replace($e,['offset'=>-1])] as $bad){
+ try{Schedule::validate([$bad]);throw new RuntimeException('Invalid continuity input accepted');}catch(InvalidArgumentException){}
+}
+echo "Continuity boundary tests OK\n";
