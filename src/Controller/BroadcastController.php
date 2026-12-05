@@ -12,6 +12,14 @@ final class BroadcastController
         try{
             if(!is_file($index))return new Response("#EXTM3U\n# RTFA: aucun conducteur HLS préparé\n",503,$headers);
             $data=json_decode(file_get_contents($index),true,512,JSON_THROW_ON_ERROR);
+            $schedule=$root.'/var/schedule.json';
+            $modeFile=$root.'/var/antenna-mode.json';
+            $mode=is_file($modeFile)?json_decode(file_get_contents($modeFile),true,512,JSON_THROW_ON_ERROR):[];
+            if(($mode['mode']??'auto')==='mire'||(($mode['mode']??'auto')==='manual'&&($mode['program']['end']??0)>microtime(true)))return new Response("#EXTM3U\n# RTFA: intervention antenne, flux HLS suspendu\n",503,$headers);
+            $hash=is_file($schedule)?hash_file('sha256',$schedule):hash('sha256','[]');
+            if(($data['scheduleHash']??null)!==$hash)return new Response("#EXTM3U\n# RTFA: conducteur modifié, préparation HLS requise\n",503,$headers);
+            $breaks=$data['discontinuities']??[];
+            if(!is_array($breaks)||!array_is_list($breaks))throw new \RuntimeException('Index invalide');
             $start=$data['start']??null;$durations=$data['durations']??null;$id=$data['id']??null;
             if(!is_int($start)||!is_string($id)||!preg_match('/^[a-f0-9]{32}$/D',$id)||!is_array($durations)||!array_is_list($durations)||count($durations)>30000||!$durations)throw new \RuntimeException('Index invalide');
             $now=microtime(true);$elapsed=$now-$start;$cursor=0.0;$complete=0;$times=[];
@@ -20,12 +28,13 @@ final class BroadcastController
                 $times[]=$cursor;$cursor+=(float)$d;
                 if($cursor<=$elapsed)$complete=$n+1;
             }
-            if($elapsed<0||$elapsed>=$cursor+10||$complete<3)return new Response("#EXTM3U\n# RTFA: hors fenêtre préparée\n",503,$headers);
+            if($elapsed<0||$elapsed>=$cursor||$complete<3)return new Response("#EXTM3U\n# RTFA: hors fenêtre préparée\n",503,$headers);
             $first=max(0,$complete-8);$end=min($complete,count($durations));
-            $lines=['#EXTM3U','#EXT-X-VERSION:3','#EXT-X-TARGETDURATION:10','#EXT-X-MEDIA-SEQUENCE:'.($start*10+$first),'#EXT-X-INDEPENDENT-SEGMENTS'];
+            $lines=['#EXTM3U','#EXT-X-VERSION:3','#EXT-X-TARGETDURATION:10','#EXT-X-MEDIA-SEQUENCE:'.($start*10+$first),'#EXT-X-INDEPENDENT-SEGMENTS','#EXT-X-DISCONTINUITY-SEQUENCE:'.count(array_filter($breaks,fn($n)=>$n<$first))];
             for($i=$first;$i<$end;$i++){
                 $file=sprintf('seg%06d.ts',$i);
                 if(!is_file($root.'/public/broadcast/'.$id.'/'.$file))throw new \RuntimeException('Segment manquant');
+                if(in_array($i,$breaks,true))$lines[]='#EXT-X-DISCONTINUITY';
                 $lines[]='#EXT-X-PROGRAM-DATE-TIME:'.gmdate('Y-m-d\TH:i:s\Z',$start+(int)$times[$i]);
                 $lines[]='#EXTINF:'.number_format((float)$durations[$i],6,'.','').',';
                 $lines[]='/broadcast/'.$id.'/'.$file;
