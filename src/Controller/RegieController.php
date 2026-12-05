@@ -35,6 +35,7 @@ final class RegieController
         if($format==='webm')return substr($data,0,4)==="\x1a\x45\xdf\xa3";
         return $format==='mp4'&&strlen($data)>=12&&substr($data,4,4)==='ftyp'&&unpack('N',substr($data,0,4))[1]>=16;
     }
+    private const MEDIA_CATEGORIES=['JT','Flash info','Météo du Front','Reportage','Interview','Communiqué','Émission','Jeu télévisé','Magazine','Talk-show','Humour','Clip musical','Concert','Variétés','Session DJ','Film','Téléfilm','Série','Dessin animé','Documentaire','Histoire','Découverte','Sport','Archives','Publicité','Autopromotion','Sponsoring','Générique d\'ouverture','Générique de fermeture','Générique d\'émission','Jingle','Bande-annonce','Interlude','Programme de remplacement','Boucle d\'attente','Autre'];
     private const ROLES=['director','programmer','operator','editor','journalist','technician','observer'];
     private const RIGHTS=[
         'director'=>['*'],
@@ -243,7 +244,7 @@ final class RegieController
                     $size=filter_var($request->request->get('size'),FILTER_VALIDATE_INT);
                     $format=$request->request->get('format','webm');
                     if(!in_array($format,['webm','mp4'],true))throw new \InvalidArgumentException('Format invalide');
-                    if($title===''||strlen($title)>200||!in_array($category,['JT','Météo du Front','Émission','Publicité','Jingle','Bande-annonce','Documentaire','Autre'],true)||$duration===false||!is_finite($duration)||$duration<=0||$duration>86400||$size===false||$size<4||$size>1073741824)throw new \InvalidArgumentException('Métadonnées invalides ou fichier supérieur à 1 Gio');
+                    if($title===''||strlen($title)>200||!in_array($category,self::MEDIA_CATEGORIES,true)||$duration===false||!is_finite($duration)||$duration<=0||$duration>86400||$size===false||$size<4||$size>1073741824)throw new \InvalidArgumentException('Métadonnées invalides ou fichier supérieur à 1 Gio');
                     $active=glob($dir.'/*.json')?:[];
                     $reserved=0;
                     foreach($active as $p)$reserved+=(int)($this->library($p)['size']??0);
@@ -426,7 +427,7 @@ final class RegieController
                 $title=trim($request->request->get('title',''));
                 $category=$request->request->get('category','Autre');
                 $duration=filter_var($request->request->get('duration'),FILTER_VALIDATE_FLOAT);
-                if($title===''||strlen($title)>200||!in_array($category,['JT','Météo du Front','Émission','Publicité','Jingle','Bande-annonce','Documentaire','Autre'],true)||$duration===false||!is_finite($duration)||$duration<=0||$duration>86400)throw new \InvalidArgumentException('Métadonnées invalides');
+                if($title===''||strlen($title)>200||!in_array($category,self::MEDIA_CATEGORIES,true)||$duration===false||!is_finite($duration)||$duration<=0||$duration>86400)throw new \InvalidArgumentException('Métadonnées invalides');
                 if($action==='upload'){
                     $file=$request->files->get('media');
                     if(!$file instanceof \Symfony\Component\HttpFoundation\File\UploadedFile||!$file->isValid())throw new \InvalidArgumentException('Envoi invalide ou trop volumineux');
