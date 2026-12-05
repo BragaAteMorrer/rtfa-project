@@ -104,6 +104,15 @@ curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf"
 [[ "$(curl -sS -o /dev/null -w '%{http_code}' "$base/api/identity/$image_id")" == 404 ]]
 echo "Identity upload, public serving and removal tests OK"
 
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d 'name=RTFA&logo=1&mireAudio=tone&mireFrequency=1000&mireVolume=15' "$base/api/regie?action=branding" >/dev/null
+curl -fsS "$base/api/antenne" | php -r '$d=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR);exit($d["branding"]["mireAudio"]==="tone"&&$d["branding"]["mireFrequency"]===1000&&$d["branding"]["mireVolume"]===15?0:1);'
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d 'mireAudio=radio&mireRadio=http://example.invalid/radio' "$base/api/regie?action=branding")" == 422 ]]
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" --data-urlencode mireAudio=radio --data-urlencode mireRadio=https://example.invalid/radio.mp3 "$base/api/regie?action=branding" >/dev/null
+curl -fsS "$base/api/antenne" | php -r '$d=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR);exit($d["branding"]["mireAudio"]==="radio"&&$d["branding"]["mireRadio"]==="https://example.invalid/radio.mp3"?0:1);'
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d 'mireAudio=silent&mireRadio=' "$base/api/regie?action=branding" >/dev/null
+echo "Off-air audio configuration tests OK"
+
+
 curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d 'username=reporter&name=Reporter&role=journalist&enabled=1&password=RTFA-test-journalist-2026' "$base/api/regie?action=account-save" >/dev/null
 curl -fsS -c "$work/reporter-cookies" -H 'X-RTFA-Request: regie' -d 'username=reporter&password=RTFA-test-journalist-2026' "$base/api/regie?action=login" > "$work/reporter-login"
 rcsrf=$(php -r '$d=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR);echo $d["csrf"];' "$work/reporter-login")
