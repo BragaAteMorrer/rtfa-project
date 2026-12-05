@@ -26,7 +26,7 @@ final class AntenneController
             foreach($entries as $e){
                 $start=strtotime($e['start']);
                 if($start>$now&&$exists($e['file'])){
-                    $next=['title'=>$e['title'],'url'=>'/media/'.$e['file'],'start'=>$start,'end'=>$start+$e['duration']];break;
+                    $next=['title'=>$e['title'],'url'=>'/media/'.$e['file'],'start'=>$start,'end'=>$start+$e['duration'],'offset'=>$e['offset']??0,'fade'=>$e['fade']??0];break;
                 }
             }
             return new JsonResponse(['serverTime'=>$now,'program'=>$program,'mode'=>$mode,'next'=>$next,'branding'=>$branding],200,['Cache-Control'=>'no-store']);
