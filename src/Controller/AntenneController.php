@@ -11,7 +11,11 @@ final class AntenneController
         try {
             $control=$read('antenna-mode.json');
             $mode=$control['mode']??'auto';
-            $branding=$read('branding.json');
+            $branding=$read('branding.json');$library=$read('library.json');$profile=$read('traffic-profile.json');
+            $hideLogo=static function(array $p)use($library,$profile):bool{
+                $file=basename($p['url']??'');$category=$library[$file]['category']??'';
+                return ($p['hideLogo']??false)===true||($file!==''&&in_array($file,[$profile['opening']??null,$profile['closing']??null],true))||in_array($category,["Générique d'ouverture","Générique de fermeture"],true)||preg_match('/(?:ouverture|fermeture)\s+(?:d[’\x27]\s*antenne|antenne)/iu',$p['title']??'')===1;
+            };
             $entries=Schedule::read($var.'/schedule.json');
             $exists=fn($file)=>is_file($root.'/public/media/'.$file);
             $program=Schedule::current($entries,$now,$exists);
@@ -29,6 +33,8 @@ final class AntenneController
                     $next=Schedule::describe($e);break;
                 }
             }
+            if($program!==null)$program['hideLogo']=$hideLogo($program);
+            if($next!==null)$next['hideLogo']=$hideLogo($next);
             return new JsonResponse(['serverTime'=>$now,'program'=>$program,'mode'=>$mode,'next'=>$next,'branding'=>$branding],200,['Cache-Control'=>'no-store']);
         }catch(\Throwable $e){
             error_log((string)$e);
