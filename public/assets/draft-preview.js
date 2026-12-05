@@ -15,7 +15,7 @@ function previewRender(force=false){
  const changed=e!==previewEntry;previewEntry=e;
  $('draftTime').value=localInput(new Date(previewTime));$('draftStatus').textContent=clockFmt.format(new Date(previewTime))+' · '+(e?.title||'Mire');previewUpdateHead();
  const video=e&&!['@guide','@clock','@missing'].includes(e.file);
- draftVideo.hidden=!video;draftMire.hidden=!!e;draftGraphic.hidden=!e||!!video;
+ const audio=video&&/\.(mp3|wav|flac|ogg)$/.test(e.file);draftVideo.hidden=!video||audio;draftMire.hidden=!!e;draftGraphic.hidden=!e||!!video&&!audio;if(audio){draftGraphic.dataset.kind='audio';draftGraphic.textContent='♪ '+e.title;}
  if(video){
   const src='/media/'+encodeURIComponent(e.file);
   if(draftVideo.getAttribute('src')!==src){draftVideo.src=src;draftVideo.load();}
