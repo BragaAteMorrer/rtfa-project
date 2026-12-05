@@ -11,7 +11,7 @@ final class IdentityController
         $var=dirname(__DIR__,2).'/var';
         try{
             $branding=is_file($var.'/branding.json')?json_decode(file_get_contents($var.'/branding.json'),true,512,JSON_THROW_ON_ERROR):[];
-            if(!in_array($id,[$branding['logoImage']??null,$branding['mireImage']??null,$branding['guideAudio']??null],true))return new Response('',404);
+            if(!in_array($id,[$branding['logoImage']??null,$branding['mireImage']??null,$branding['guideAudio']??null,$branding['guideBackground']??null,$branding['clockBackground']??null],true))return new Response('',404);
             $path=$var.'/identity/'.$id;
             if(!is_file($path)||is_link($path))return new Response('',404);
             $mime=match(pathinfo($id,PATHINFO_EXTENSION)){'png'=>'image/png','jpg'=>'image/jpeg','webp'=>'image/webp','mp3'=>'audio/mpeg','wav'=>'audio/wav','ogg'=>'audio/ogg'};
