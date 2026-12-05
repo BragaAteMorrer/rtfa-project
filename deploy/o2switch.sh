@@ -121,6 +121,9 @@ for attempt in $(seq 1 12); do
       status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$url/$private")
       [[ "$status" == 403 || "$status" == 404 ]] || { echo "Unexpected HTTP status for private path: $private"; exit 1; }
     done
+    status=$(curl -sS --max-time 10 -D "$probe/headers" -o "$probe/body" -w '%{http_code}' "$url/live/index.m3u8?rev=$sha")
+    [[ "$status" == 200 || "$status" == 503 ]] && grep -q '^#EXTM3U' "$probe/body" || { echo "HLS route unhealthy: $status"; exit 1; }
+    echo "HLS route available: HTTP $status"
     echo "Deployment healthy: $sha"
     exit 0
   fi
