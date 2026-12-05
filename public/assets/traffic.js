@@ -86,11 +86,12 @@ function trafficParse(){
  }catch(e){$('trafficReport').textContent=e.message;}
 }
 function trafficRender(){
+ if(typeof renderInteractiveTimeline==='function')renderInteractiveTimeline();
  const root=$('trafficRows');root.replaceChildren();
  for(const slot of trafficDraft){
   const row=document.createElement('div');row.className='historyRow';
   const label=document.createElement('span');label.textContent=dateFmt.format(new Date(slot.start))+' · '+slot.title+' · '+duration(slot.duration)+(slot.catalogId?' · '+slot.catalogId:'')+(slot.rights?' · Droits : '+slot.rights:'');
-  const select=document.createElement('select');select.add(new Option('Média de remplacement',''));for(const m of media)select.add(new Option(m.title,m.file));select.value=slot.file;select.onchange=()=>slot.file=select.value;
+  const select=document.createElement('select');select.add(new Option('Média de remplacement',''));for(const m of media)select.add(new Option(m.title,m.file));select.value=slot.file;select.onchange=()=>{slot.file=select.value;renderInteractiveTimeline();};
   row.append(label,select,button('Retirer',()=>{trafficDraft=trafficDraft.filter(s=>s!==slot);trafficRender();}));root.append(row);
  }
 }
@@ -142,7 +143,7 @@ function trafficCompile(slots,settings,catalog){
   if(special){const len=Math.floor(special.duration);if(len>slot.duration)throw Error('Générique trop long : '+slot.title);if(slot.type==='opening'){add(special,special.title,start,len);gap(start+len,end);}else{gap(start,end-len);add(special,special.title,end-len,len);}continue;}
   const linked=typeof catalogue!=='undefined'?catalogue.find(x=>x.id===slot.catalogId&&['confirme','confirmes','autorise','autorises','acquis'].includes(norm(x.rights)))?.file:null;
   const selected=slot.file||linked;
-  const m=byFile.get(selected)||fallback;if(!m)throw Error('Aucun média pour '+slot.title);
+  const m=byFile.get(selected)||fallback;if(!m)throw Error('Aucun média pour '+slot.title+' — associer un média sur la timeline ou choisir un remplacement');
   const replacement=!byFile.has(selected);if(replacement)notes.push('Remplacement : '+slot.title);
   const content=Math.floor(m.duration);if(content<1)throw Error('Durée manquante : '+slot.title);
   if(!replacement&&content>slot.duration)throw Error('Programme trop long : '+slot.title+' (dépassement '+duration(content-slot.duration)+')');
