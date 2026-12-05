@@ -98,7 +98,7 @@ function trafficRender(){
 $('trafficRead').onclick=()=>run(async()=>{
  const file=$('trafficFile').files[0];if(!file)throw Error('Sélectionner un fichier');
  const form=new FormData();form.set('table',file);form.set('sheet',$('trafficSheet').value);
- const d=await api('traffic-import',{method:'POST',body:form});importedRows=d.rows;trafficDraft=[];trafficRender();if(!militaryImport(importedRows))trafficMapping();
+ const d=await api('traffic-import',{method:'POST',body:form});importedRows=d.rows;trafficDraft=[];trafficRender();if(!militaryImport(importedRows))trafficMapping();if(trafficDraft.length){timelineDay=localInput(new Date(trafficDraft[0].start)).slice(0,10);studioAssociate();}
 });
 function trafficCompile(slots,settings,catalog){
  const byFile=new Map(catalog.map(m=>[m.file,m])),out=[],notes=[];
@@ -109,8 +109,8 @@ function trafficCompile(slots,settings,catalog){
  const guideLength=settings.guide??60,clockReserve=settings.clock??15;
  if(!Number.isInteger(guideLength)||guideLength<5||guideLength>600||!Number.isInteger(clockReserve)||clockReserve<1||clockReserve>600)throw Error('Durées de continuité invalides');
  if(!sorted.length)throw Error('Aucun créneau');
- const fallback=byFile.get(settings.fallback),opening=byFile.get(settings.opening),closing=byFile.get(settings.closing);
- const ads=catalog.filter(m=>['Publicité','Jingle','Bande-annonce'].includes(m.category)&&Math.floor(m.duration)>=1);
+ const fallback=byFile.get(settings.fallback)||catalog.find(m=>m.category==='Programme de remplacement'&&m.duration>=1),opening=byFile.get(settings.opening)||catalog.find(m=>m.category==="Générique d'ouverture"&&m.duration>=1),closing=byFile.get(settings.closing)||catalog.find(m=>m.category==="Générique de fermeture"&&m.duration>=1);
+ const ads=catalog.filter(m=>['Publicité','Autopromotion','Sponsoring','Jingle','Bande-annonce','Interlude'].includes(m.category)&&Math.floor(m.duration)>=1);
  let lastAd='';
  function add(m,title,start,len,offset=0){
   if(len<=0)return;
@@ -177,7 +177,7 @@ $('trafficGenerate').onclick=()=>run(async()=>{
  const merged=[...entries,...result.entries].sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));
  if(merged.length>5000)throw Error('Limite de 5000 programmes');
  for(let i=1;i<merged.length;i++)if(Date.parse(merged[i].start)<Date.parse(merged[i-1].start)+merged[i-1].duration*1000)throw Error('Conflit avec le conducteur existant');
- entries=merged;setDirty(true);renderEntries();$('trafficReport').textContent=result.entries.length+' éléments ajoutés. '+result.notes.join(' · ');notify('Conducteur calculé, non publié');
+ timelineCommit(merged);$('trafficReport').textContent=result.entries.length+' éléments ajoutés. '+result.notes.join(' · ');notify('Conducteur calculé, non publié');
 });
 function trafficViews(){
  const mode=$('trafficView').value,root=$('trafficGrid');root.hidden=mode!=='week';$('timeline').hidden=mode==='week';$('entries').closest('.tablewrap').hidden=mode!=='all';
@@ -190,5 +190,5 @@ function trafficViews(){
   root.append(col);
  }
 }
-const mondayDate=new Date(localInput(new Date()).slice(0,10)+'T12:00:00Z');mondayDate.setUTCDate(mondayDate.getUTCDate()-((mondayDate.getUTCDay()+6)%7));$('trafficMonday').value=mondayDate.toISOString().slice(0,10);
+const mondayDate=new Date(localInput(new Date()).slice(0,10)+'T12:00:00Z');mondayDate.setUTCDate(mondayDate.getUTCDate()+7-((mondayDate.getUTCDay()+6)%7));$('trafficMonday').value=mondayDate.toISOString().slice(0,10);
 $('trafficWeek').value=localInput(new Date()).slice(0,10);$('trafficView').onchange=trafficViews;$('trafficWeek').onchange=trafficViews;
