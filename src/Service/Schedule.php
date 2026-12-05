@@ -18,6 +18,7 @@ final class Schedule
                 foreach($lines as $line)if(!is_array($line)||!is_string($line['title']??null)||strlen($line['title'])>200||!is_string($line['time']??null)||!preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D',$line['time']))throw new \InvalidArgumentException('Ligne de présentation invalide');
                 $entry['lines']=array_map(fn($line)=>['title'=>$line['title'],'time'=>$line['time']],$lines);
             }
+            if(($e['hideLogo']??false)===true)$entry['hideLogo']=true;
             if($offset>0)$entry['offset']=(float)$offset;
             if($fade>0)$entry['fade']=(float)$fade;
             $out[]=$entry;
@@ -36,7 +37,7 @@ final class Schedule
     public static function describe(array $e): array
     {
         $start=strtotime($e['start']);$generated=self::generated($e['file']);
-        return ['title'=>$e['title'],'url'=>$generated?null:'/media/'.$e['file'],'kind'=>$generated?substr($e['file'],1):(preg_match('/\.(mp3|wav|flac|ogg)$/D',$e['file'])?'audio':'video'),'start'=>$start,'end'=>$start+$e['duration'],'offset'=>$e['offset']??0,'fade'=>$e['fade']??0,'lines'=>$e['lines']??[]];
+        return ['title'=>$e['title'],'url'=>$generated?null:'/media/'.$e['file'],'kind'=>$generated?substr($e['file'],1):(preg_match('/\.(mp3|wav|flac|ogg)$/D',$e['file'])?'audio':'video'),'start'=>$start,'end'=>$start+$e['duration'],'offset'=>$e['offset']??0,'fade'=>$e['fade']??0,'lines'=>$e['lines']??[],'hideLogo'=>$e['hideLogo']??false];
     }
     public static function read(string $path): array
     {
