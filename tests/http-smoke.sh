@@ -80,6 +80,19 @@ curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf"
 cmp "$work/chunk" "public/media/$upload_id.webm"
 echo "Segmented upload tests OK"
 
+printf '\x00\x00\x00\x18ftypisom\x00\x00\x00\x00isommp42' > "$work/mp4"
+size=$(wc -c < "$work/mp4")
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d "title=MP4&category=JT&duration=10&size=$size&format=mp4" "$base/api/regie?action=upload-begin" > "$work/mp4-result"
+mp4_id=$(php -r '$d=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR);echo $d["id"];' "$work/mp4-result")
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -F "id=$mp4_id" -F offset=0 -F "chunk=@$work/mp4" "$base/api/regie?action=upload-chunk" >/dev/null
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d "id=$mp4_id" "$base/api/regie?action=upload-finish" >/dev/null
+cmp "$work/mp4" "public/media/$mp4_id.mp4"
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d "file=$mp4_id.mp4&title=MP4&duration=10" "$base/api/regie?action=take" >/dev/null
+curl -fsS "$base/api/antenne" | php -r '$d=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR);exit(str_ends_with($d["program"]["url"],".mp4")?0:1);'
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d mode=auto "$base/api/regie?action=mode" >/dev/null
+echo "MP4 import and manual playout tests OK"
+
+
 printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII=' | base64 -d > "$work/logo.png"
 curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -F name=RTFA -F logo=1 -F position=top-left -F width=15 -F "logoImage=@$work/logo.png" "$base/api/regie?action=branding" >/dev/null
 curl -fsS "$base/api/antenne" > "$work/identity"
