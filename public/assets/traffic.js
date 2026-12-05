@@ -146,9 +146,9 @@ function trafficCompile(slots,settings,catalog){
   if(!replacement&&content>slot.duration)throw Error('Programme trop long : '+slot.title+' (dépassement '+duration(content-slot.duration)+')');
   let offset=0,cursor=start,remaining=Math.min(content,slot.duration);
   while(remaining>0){
-   const len=settings.breakEvery?Math.min(remaining,settings.breakEvery):remaining;
+   const len=settings.breakEvery&&!isJT(slot)&&!replacement?Math.min(remaining,settings.breakEvery):remaining;
    add(m,slot.title,cursor,len,offset);cursor+=len;offset+=len;remaining-=len;
-   if(remaining&&settings.adMax&&!replacement&&norm(slot.category)!=='information'){const budget=Math.min(settings.adMax,end-cursor-remaining);cursor+=fill(cursor,Math.max(0,budget));}
+   if(remaining&&settings.adMax&&!replacement&&!isJT(slot)&&norm(slot.category)!=='information'){const budget=Math.min(settings.adMax,end-cursor-remaining);cursor+=fill(cursor,Math.max(0,budget));}
   }
   if(replacement&&cursor<end){
    while(cursor<end){const len=Math.min(content,end-cursor);add(m,slot.title,cursor,len);cursor+=len;if(out.length>5000)throw Error('Trop de répétitions du média de secours');}
