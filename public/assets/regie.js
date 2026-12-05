@@ -1,6 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
-const categories=['JT','Météo du Front','Émission','Publicité','Jingle','Bande-annonce','Documentaire','Autre'];
+const mediaGroups={"Information":["JT","Flash info","Météo du Front","Reportage","Interview","Communiqué"],"Divertissement":["Émission","Jeu télévisé","Magazine","Talk-show","Humour"],"Musique":["Clip musical","Concert","Variétés","Session DJ"],"Fiction":["Film","Téléfilm","Série","Dessin animé"],"Culture et sport":["Documentaire","Histoire","Découverte","Sport","Archives"],"Publicité":["Publicité","Autopromotion","Sponsoring"],"Continuité":["Générique d'ouverture","Générique de fermeture","Générique d'émission","Jingle","Bande-annonce","Interlude"],"Secours":["Programme de remplacement","Boucle d'attente","Autre"]};
+const categories=Object.values(mediaGroups).flat();
 const zone='Europe/Paris';
 const dateFmt=new Intl.DateTimeFormat('fr-FR',{timeZone:zone,dateStyle:'short',timeStyle:'medium'});
 const clockFmt=new Intl.DateTimeFormat('fr-FR',{timeZone:zone,hour:'2-digit',minute:'2-digit',second:'2-digit'});
@@ -57,7 +58,7 @@ async function load({keepDraft=false}={}){
   const data=await api('state');csrf=data.csrf;media=data.media;
   templates=data.templates||[];renderTemplates();if(!keepDraft){resetTimelineHistory();cancelEntryEdit();entries=data.entries;revision=data.revision;setDirty(false);}
   clockDelta=data.serverTime*1000-Date.now();$('limit').textContent='Limite PHP : '+data.uploadLimit;
-  previewLoadBrand(data.branding);showWorkspace();renderAccounts(data);renderMedia();renderEntries();renderOperations(data);renderStudio(data);trafficMedia();catalogueRender(data);identityPreviewLoad(data.branding);
+  previewLoadBrand(data.branding);showWorkspace();renderAccounts(data);renderMedia();renderEntries();renderOperations(data);renderStudio(data);trafficMedia();catalogueRender(data);identityPreviewLoad(data.branding);musicLoad();
 }
 async function run(fn){if(pending)return;pending=true;$('publish').disabled=true;try{await fn();}catch(e){notify(e.message,true);}finally{pending=false;$('publish').disabled=!dirty;}}
 $('loginForm').addEventListener('submit',e=>{e.preventDefault();run(async()=>{const f=e.currentTarget||$('loginForm');await api('login',{method:'POST',body:new FormData(f)});f.reset();await load();notify('Régie ouverte');});});
@@ -75,7 +76,7 @@ $('addEntry').onsubmit=e=>{e.preventDefault();if(pending)return;try{
 }catch(err){notify(err.message,true);}};
 $('publish').onclick=()=>run(async()=>{if(editing)throw Error('Terminer ou annuler la modification en cours');if(!dirty||!confirm('Publier ce conducteur sur La Première ?'))return;await api('schedule',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({entries,revision})});await load();notify('Conducteur publié');});
 $('filter').oninput=renderMedia;
-for(const id of ['uploadCategory','editCategory'])for(const c of categories)$(id).add(new Option(c,c));
+for(const id of ['uploadCategory','editCategory']){for(const [group,list] of Object.entries(mediaGroups)){const g=document.createElement('optgroup');g.label=group;for(const c of list)g.append(new Option(c,c));$(id).append(g);}$(id).value='Autre';}
 $('upload').elements.namedItem('media').onchange=e=>{
   const file=e.target.files[0];if(!file)return;const f=$('upload');if(!f.elements.namedItem('title').value)f.elements.namedItem('title').value=file.name.replace(/\.(webm|mp4)$/i,'');
   const v=document.createElement('video');v.preload='metadata';const url=URL.createObjectURL(file);v.onloadedmetadata=()=>{if(Number.isFinite(v.duration))f.elements.namedItem('duration').value=Math.floor(v.duration*10)/10;URL.revokeObjectURL(url);};v.onerror=()=>URL.revokeObjectURL(url);v.src=url;
