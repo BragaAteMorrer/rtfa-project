@@ -8,10 +8,10 @@ const continuity=document.getElementById('continuity'),guideSound=new Audio();gu
 let lastTick=null,guideKey='',upcoming=null;
 const clockParis=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 function stopContinuity(){continuity.hidden=true;lastTick=null;guideKey='';if(guideSound.hasAttribute('src')){guideSound.pause();guideSound.removeAttribute('src');guideSound.load();}}
-function tickSound(){if(!hasSound||!toneContext||toneContext.state!=='running')return;const o=toneContext.createOscillator(),g=toneContext.createGain(),t=toneContext.currentTime;o.frequency.value=1000;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.055,t+.005);g.gain.setValueAtTime(.055,t+.075);g.gain.linearRampToValueAtTime(0,t+.09);o.connect(g);g.connect(toneContext.destination);o.start(t);o.stop(t+.1);o.onended=()=>{o.disconnect();g.disconnect();};}
+function tickSound(){if(!hasSound||!toneContext||toneContext.state!=='running')return;const o=toneContext.createOscillator(),g=toneContext.createGain(),t=toneContext.currentTime;o.frequency.value=1000;g.gain.setValueAtTime(0,t);const level=Math.max(0,Math.min(1,Number(mireBrand.clockVolume??55)/100))*.1;g.gain.linearRampToValueAtTime(level,t+.005);g.gain.setValueAtTime(level,t+.075);g.gain.linearRampToValueAtTime(0,t+.09);o.connect(g);g.connect(toneContext.destination);o.start(t);o.stop(t+.1);o.onended=()=>{o.disconnect();g.disconnect();};}
 function renderContinuity(t){
  if(!active)return;
- continuity.hidden=false;const isClock=active.kind==='clock';
+ continuity.hidden=false;const isClock=active.kind==='clock';const bg=identityUrl(isClock?mireBrand.clockBackground:mireBrand.guideBackground);continuity.style.backgroundImage=bg?'url('+bg+')':'none';
  document.getElementById('analogClock').hidden=!isClock;document.getElementById('dailyGuide').hidden=isClock;
  if(isClock){
   const [h,m,s]=clockParis.format(new Date(t*1000)).split(':').map(Number);
@@ -25,7 +25,7 @@ function renderContinuity(t){
   const audio=mireBrand.guideAudio;
   if(hasSound&&typeof audio==='string'&&/^[a-f0-9]{32}\.(mp3|wav|ogg)$/.test(audio)){
    const src='/api/identity/'+audio;if(guideSound.getAttribute('src')!==src){guideSound.src=src;guideSound.loop=true;}
-   guideSound.volume=Math.max(0,Math.min(1,elapsed,(active.end-t)));
+   guideSound.volume=Math.max(0,Math.min(1,elapsed,(active.end-t)))*Math.max(0,Math.min(1,Number(mireBrand.guideVolume??80)/100));
    if(guideSound.readyState>=1&&Number.isFinite(guideSound.duration)&&guideSound.duration>0){const target=elapsed%guideSound.duration;if(Math.abs(guideSound.currentTime-target)>1.5)try{guideSound.currentTime=target;}catch{}}
    if(guideSound.paused)guideSound.play().catch(()=>{activate.hidden=false;});
   }else if(!guideSound.paused)guideSound.pause();
@@ -76,6 +76,11 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh()
 
 function identityUrl(id){return typeof id==='string'&&/^[a-f0-9]{32}\.(png|jpg|webp)$/.test(id)?'/api/identity/'+id:null;}
 function applyBranding(brand){mireBrand=brand;
+ const color=(k,d)=>/^#[0-9a-f]{6}$/i.test(brand[k]||'')?brand[k]:d;
+ for(const [k,d] of Object.entries({guideColor:'#ffffff',guideAccent:'#f2d89b',clockColor:'#ebebeb',clockAccent:'#f4c778',continuityBg:'#141b35'}))continuity.style.setProperty('--'+k,color(k,d));
+ continuity.style.setProperty('--guideSize',String(Math.max(80,Math.min(130,Number(brand.guideSize)||100))/100));continuity.style.setProperty('--clockSize',Math.max(50,Math.min(85,Number(brand.clockSize)||78))+'%');
+ continuity.style.setProperty('--guideFont',['serif','sans-serif','monospace'].includes(brand.guideFont)?brand.guideFont:'serif');
+ continuity.dataset.clockStyle=['classic','minimal','numbers'].includes(brand.clockStyle)?brand.clockStyle:'classic';
  const logo=document.getElementById('logo'),image=document.getElementById('logoImage');
  logo.textContent=brand.logo??'1';
  const src=identityUrl(brand.logoImage);
