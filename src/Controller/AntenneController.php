@@ -25,8 +25,8 @@ final class AntenneController
             $next=null;
             foreach($entries as $e){
                 $start=strtotime($e['start']);
-                if($start>$now&&$exists($e['file'])){
-                    $next=['title'=>$e['title'],'url'=>'/media/'.$e['file'],'start'=>$start,'end'=>$start+$e['duration'],'offset'=>$e['offset']??0,'fade'=>$e['fade']??0];break;
+                if($start>$now&&(Schedule::generated($e['file'])||$exists($e['file']))){
+                    $next=Schedule::describe($e);break;
                 }
             }
             return new JsonResponse(['serverTime'=>$now,'program'=>$program,'mode'=>$mode,'next'=>$next,'branding'=>$branding],200,['Cache-Control'=>'no-store']);
