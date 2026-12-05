@@ -6,7 +6,7 @@ final class Schedule
     {
         $out=[];
         foreach ($entries as $e) {
-            if (!is_array($e) || !is_string($e['title']??null) || trim($e['title'])==='' || strlen($e['title'])>200 || !is_string($e['file']??null) || (!in_array($e['file'],['@clock','@guide'],true)&&!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4)$/D',$e['file'])) || !is_string($e['start']??null) || !preg_match('/T.*(?:Z|[+-]\d{2}:\d{2})$/D',$e['start']) || !is_numeric($e['duration']??null)) throw new \InvalidArgumentException('Entrée invalide');
+            if (!is_array($e) || !is_string($e['title']??null) || trim($e['title'])==='' || strlen($e['title'])>200 || !is_string($e['file']??null) || (!in_array($e['file'],['@clock','@guide'],true)&&!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4|mp3|wav|flac|ogg)$/D',$e['file'])) || !is_string($e['start']??null) || !preg_match('/T.*(?:Z|[+-]\d{2}:\d{2})$/D',$e['start']) || !is_numeric($e['duration']??null)) throw new \InvalidArgumentException('Entrée invalide');
             $start=strtotime($e['start']); $duration=(float)$e['duration'];
             if ($start===false || !is_finite($duration) || $duration<=0 || $duration>86400) throw new \InvalidArgumentException('Horaire ou durée invalide');
             $entry=['title'=>trim($e['title']),'file'=>$e['file'],'start'=>gmdate('c',$start),'duration'=>$duration];
@@ -36,7 +36,7 @@ final class Schedule
     public static function describe(array $e): array
     {
         $start=strtotime($e['start']);$generated=self::generated($e['file']);
-        return ['title'=>$e['title'],'url'=>$generated?null:'/media/'.$e['file'],'kind'=>$generated?substr($e['file'],1):'video','start'=>$start,'end'=>$start+$e['duration'],'offset'=>$e['offset']??0,'fade'=>$e['fade']??0,'lines'=>$e['lines']??[]];
+        return ['title'=>$e['title'],'url'=>$generated?null:'/media/'.$e['file'],'kind'=>$generated?substr($e['file'],1):(preg_match('/\.(mp3|wav|flac|ogg)$/D',$e['file'])?'audio':'video'),'start'=>$start,'end'=>$start+$e['duration'],'offset'=>$e['offset']??0,'fade'=>$e['fade']??0,'lines'=>$e['lines']??[]];
     }
     public static function read(string $path): array
     {
