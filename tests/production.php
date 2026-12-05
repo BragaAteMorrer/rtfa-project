@@ -13,3 +13,6 @@ foreach([['file'=>''],['catalogId'=>'TV-2'],['shootDate'=>'2026-02-31']] as $bad
 $e=Schedule::validate([['title'=>'Song','file'=>'song.mp3','start'=>'2026-12-07T18:00:00+01:00','duration'=>180]]);
 if(Schedule::current($e,strtotime($e[0]['start']),$exists)['kind']!=='audio')throw new RuntimeException('Audio schedule failed');
 echo "Production and audio tests OK\n";
+
+$mkv=Schedule::validate([['title'=>'Film','file'=>'film.mkv','start'=>'2026-12-07T21:00:00+01:00','duration'=>5400]]);
+if(Schedule::current($mkv,strtotime($mkv[0]['start']),fn($f)=>$f==='film.mkv')['kind']!=='video')throw new RuntimeException('MKV schedule failed');
