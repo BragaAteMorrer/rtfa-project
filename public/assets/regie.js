@@ -78,23 +78,23 @@ $('publish').onclick=()=>run(async()=>{if(editing)throw Error('Terminer ou annul
 $('filter').oninput=renderMedia;
 for(const id of ['uploadCategory','editCategory']){for(const [group,list] of Object.entries(mediaGroups)){const g=document.createElement('optgroup');g.label=group;for(const c of list)g.append(new Option(c,c));$(id).append(g);}$(id).value='Autre';}
 $('upload').elements.namedItem('media').onchange=e=>{
-  const file=e.target.files[0];if(!file)return;const f=$('upload');if(!f.elements.namedItem('title').value)f.elements.namedItem('title').value=file.name.replace(/\.(webm|mp4|mp3|wav|flac|ogg)$/i,'');
+  const file=e.target.files[0];if(!file)return;const f=$('upload');if(!f.elements.namedItem('title').value)f.elements.namedItem('title').value=file.name.replace(/\.(webm|mp4|mkv|mp3|wav|flac|ogg)$/i,'');
   if(e.target.files.length>1){f.elements.namedItem('title').value='Import multiple';f.elements.namedItem('duration').value=1;return;}if(/\.(mp3|wav|flac|ogg)$/i.test(file.name))f.elements.namedItem('category').value='Morceau audio';const v=document.createElement(/\.(mp3|wav|flac|ogg)$/i.test(file.name)?'audio':'video');v.preload='metadata';const url=URL.createObjectURL(file);v.onloadedmetadata=()=>{if(Number.isFinite(v.duration))f.elements.namedItem('duration').value=Math.floor(v.duration*10)/10;URL.revokeObjectURL(url);};v.onerror=()=>URL.revokeObjectURL(url);v.src=url;
 };
 
 let activeUpload=null,stopUpload=false;
 $('uploadCancel').onclick=()=>{stopUpload=true;};
 function uploadPost(action,fields){return api(action,{method:'POST',body:fields instanceof FormData?fields:new URLSearchParams(fields)});}
-function batchDuration(file){return new Promise((resolve,reject)=>{const v=document.createElement(/\.(mp3|wav|flac|ogg)$/i.test(file.name)?'audio':'video'),url=URL.createObjectURL(file);let timer;const finish=(error)=>{clearTimeout(timer);const d=v.duration;v.removeAttribute('src');v.load();URL.revokeObjectURL(url);error||!Number.isFinite(d)?reject(Error('Durée illisible : '+file.name)):resolve(Math.floor(d*10)/10);};v.preload='metadata';v.onloadedmetadata=()=>finish(false);v.onerror=()=>finish(true);timer=setTimeout(()=>finish(true),15000);v.src=url;});}
+function batchDuration(file){return new Promise((resolve,reject)=>{const v=document.createElement(/\.(mp3|wav|flac|ogg)$/i.test(file.name)?'audio':'video'),url=URL.createObjectURL(file);let timer;const finish=(error)=>{clearTimeout(timer);const d=v.duration;v.removeAttribute('src');v.load();URL.revokeObjectURL(url);error||!Number.isFinite(d)?reject(Error('Durée illisible ou codec incompatible (convertir en MP4 si nécessaire) : '+file.name)):resolve(Math.floor(d*10)/10);};v.preload='metadata';v.onloadedmetadata=()=>finish(false);v.onerror=()=>finish(true);timer=setTimeout(()=>finish(true),15000);v.src=url;});}
 $('upload').onsubmit=e=>{e.preventDefault();run(async()=>{
- const f=$('upload'),p=$('progress'),files=Array.from(f.elements.namedItem('media').files);if(!files.length)throw Error('Choisir des fichiers');stopUpload=false;let done=0;for(const file of files){if(stopUpload)break;const multi=files.length>1;const detected=multi?await batchDuration(file):Number(f.elements.namedItem('duration').value);if(!Number.isFinite(detected)||detected<=0)throw Error('Durée illisible : '+file.name);
- if(!file||file.size<4||file.size>1073741824)throw Error('Choisir un fichier WebM ou MP4 de 1 Gio maximum');
+ const f=$('upload'),p=$('progress'),files=Array.from(f.elements.namedItem('media').files);if(!files.length)throw Error('Choisir des fichiers');stopUpload=false;let done=0;for(const file of files){if(stopUpload)break;const multi=files.length>1;const detected=multi||/\.mkv$/i.test(file.name)?await batchDuration(file):Number(f.elements.namedItem('duration').value);if(!Number.isFinite(detected)||detected<=0)throw Error('Durée illisible : '+file.name);
+ if(!file||file.size<4||file.size>1073741824)throw Error('Choisir un média de 1 Gio maximum');
  // Fingerprint the selected file before using a locally stored resume token.
  const sample=await file.slice(0,65536).arrayBuffer(),tail=await file.slice(Math.max(0,file.size-65536)).arrayBuffer();
  const signature=new Uint8Array(sample.byteLength+tail.byteLength);signature.set(new Uint8Array(sample));signature.set(new Uint8Array(tail),sample.byteLength);
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',signature)),n=>n.toString(16).padStart(2,'0')).join('');
  const key='rtfa-upload:'+file.size+':'+hash;
- const format=file.name.split('.').pop().toLowerCase();if(!['webm','mp4','mp3','wav','flac','ogg'].includes(format))throw Error('Format non accepté');
+ const format=file.name.split('.').pop().toLowerCase();if(!['webm','mp4','mkv','mp3','wav','flac','ogg'].includes(format))throw Error('Format non accepté');
  const fields={format,title:multi?file.name.replace(/\.[^.]+$/,'').slice(0,200):f.elements.namedItem('title').value,category:multi&&/\.(mp3|wav|flac|ogg)$/i.test(file.name)?'Morceau audio':f.elements.namedItem('category').value,duration:String(detected),size:String(file.size)};
  let saved=null;try{saved=JSON.parse(localStorage.getItem(key));}catch{}
  p.hidden=false;p.value=0;$('uploadCancel').hidden=false;
