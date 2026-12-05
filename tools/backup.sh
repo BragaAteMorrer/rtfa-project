@@ -14,7 +14,7 @@ stamp=$(date -u +%Y%m%dT%H%M%SZ)
 tmp=$(mktemp "$var/backups/.partial-XXXXXX")
 trap 'rm -f "$tmp"' EXIT
 files=()
-for f in app-secret regie-password accounts.json schedule.json schedule-history.json library.json templates.json antenna-mode.json branding.json newsroom.json audit.json audience-history.json identity; do
+for f in app-secret regie-password accounts.json schedule.json schedule-history.json library.json catalogue.json planning.json traffic-profile.json templates.json antenna-mode.json branding.json newsroom.json audit.json audience-history.json identity; do
   [[ ! -e "$var/$f" ]] || files+=("$f")
 done
 ((${#files[@]}>0)) || { echo "Nothing to back up"; exit 1; }
