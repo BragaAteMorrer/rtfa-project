@@ -133,7 +133,7 @@ final class RegieController
                 $audience=Audience::snapshot($var);
                 $now=microtime(true);
                 $current=Schedule::current($entries,$now,fn($file)=>is_file($media.'/'.$file));
-                $missing=[];foreach($entries as $e)if(!is_file($media.'/'.$e['file']))$missing[$e['file']]=true;
+                $missing=[];foreach($entries as $e)if(!Schedule::generated($e['file'])&&!is_file($media.'/'.$e['file']))$missing[$e['file']]=true;
                 $backupFiles=glob($var.'/backups/rtfa-*.tar.gz')?:[];
                 $backupTimes=array_map('filemtime',$backupFiles);
                 return $this->response(['audience'=>$audience,'health'=>['php'=>PHP_VERSION,'mode'=>$mode,'scheduleCount'=>count($entries),'missingMedia'=>array_keys($missing),'diskFree'=>disk_free_space($var),'diskTotal'=>disk_total_space($var),'lastBackup'=>$backupTimes?max($backupTimes):null,'scheduledProgram'=>$current,'release'=>is_file($root.'/public/release.txt')?trim(file_get_contents($root.'/public/release.txt')):null]]);
@@ -190,11 +190,11 @@ final class RegieController
                 $origin=strtotime($items[0]['start']);
                 $relative=[];
                 foreach($items as $item){
-                    if(!is_file($media.'/'.$item['file']))throw new \InvalidArgumentException('Média absent');
+                    if(!Schedule::generated($item['file'])&&!is_file($media.'/'.$item['file']))throw new \InvalidArgumentException('Média absent');
                     if(isset($library[$item['file']]['duration'])&&($item['offset']??0)+$item['duration']>$library[$item['file']]['duration']+0.5)throw new \InvalidArgumentException('Durée média dépassée');
                     $offset=strtotime($item['start'])-$origin;
                     if($offset+$item['duration']>86400)throw new \InvalidArgumentException('Un modèle est limité à 24 heures');
-                    $relative[]=['file'=>$item['file'],'title'=>$item['title'],'duration'=>$item['duration'],'offset'=>$offset,'sourceOffset'=>$item['offset']??0,'fade'=>$item['fade']??0];
+                    $relative[]=['file'=>$item['file'],'title'=>$item['title'],'duration'=>$item['duration'],'offset'=>$offset,'sourceOffset'=>$item['offset']??0,'fade'=>$item['fade']??0,'lines'=>$item['lines']??[]];
                 }
                 $id=bin2hex(random_bytes(12));
                 $templates[$id]=['id'=>$id,'name'=>$name,'entries'=>$relative,'created'=>gmdate('c')];
@@ -296,6 +296,7 @@ final class RegieController
                     $url=parse_url($radio);
                     if(strlen($radio)>2048||!filter_var($radio,FILTER_VALIDATE_URL)||!is_array($url)||($url['scheme']??'')!=='https'||empty($url['host'])||isset($url['user'])||isset($url['pass'])||isset($url['fragment']))throw new \InvalidArgumentException('Flux radio HTTPS direct attendu, sans identifiants');
                 }
+                $next+=['guideAudio'=>$branding['guideAudio']??null];
                 $next+=['mireAudio'=>$audioMode,'mireRadio'=>$radio,'mireFrequency'=>$frequency,'mireVolume'=>$volume];
                 $dir=$var.'/identity';
                 if(!is_dir($dir)&&!mkdir($dir,0700,true)&&!is_dir($dir))throw new \RuntimeException('Stockage indisponible');
@@ -313,11 +314,20 @@ final class RegieController
                         $file->move($dir,$id);chmod($dir.'/'.$id,0600);$new[]=$id;
                         $next[$field]=$id;
                     }
+                    if($request->request->get('remove_guideAudio')==='1')$next['guideAudio']=null;
+                    $audio=$request->files->get('guideAudio');
+                    if($audio){
+                        if(!$audio instanceof \Symfony\Component\HttpFoundation\File\UploadedFile||!$audio->isValid()||$audio->getSize()>20971520)throw new \InvalidArgumentException('Audio limité à 20 Mio');
+                        $mime=(new \finfo(FILEINFO_MIME_TYPE))->file($audio->getPathname());
+                        $ext=match($mime){'audio/mpeg'=>'mp3','audio/wav','audio/x-wav','audio/vnd.wave'=>'wav','audio/ogg','application/ogg'=>'ogg',default=>null};
+                        if(!$ext)throw new \InvalidArgumentException('Audio MP3, WAV ou OGG attendu');
+                        $id=bin2hex(random_bytes(16)).'.'.$ext;$audio->move($dir,$id);chmod($dir.'/'.$id,0600);$new[]=$id;$next['guideAudio']=$id;
+                    }
                     $this->store($var.'/branding.json',$next);
                 }catch(\Throwable $e){foreach($new as $id)@unlink($dir.'/'.$id);throw $e;}
-                foreach(['logoImage','mireImage'] as $field){
+                foreach(['logoImage','mireImage','guideAudio'] as $field){
                     $old=$branding[$field]??null;
-                    if(is_string($old)&&$old!==$next[$field]&&preg_match('/^[a-f0-9]{32}\.(png|jpg|webp)$/D',$old)&&!in_array($old,[$next['logoImage'],$next['mireImage']],true))@unlink($dir.'/'.$old);
+                    if(is_string($old)&&$old!==$next[$field]&&preg_match('/^[a-f0-9]{32}\.(png|jpg|webp|mp3|wav|ogg)$/D',$old)&&!in_array($old,[$next['logoImage'],$next['mireImage'],$next['guideAudio']],true))@unlink($dir.'/'.$old);
                 }
                 $record('HABILLAGE','Paramètres publiés');
                 return $this->response(['ok'=>true]);
@@ -355,7 +365,7 @@ final class RegieController
                 if(!is_array($body['entries']??null)||!array_is_list($body['entries'])||count($body['entries'])>5000)throw new \InvalidArgumentException('Conducteur invalide');
                 $next=Schedule::validate($body['entries']);
                 foreach($next as $e){
-                    if(!is_file($media.'/'.$e['file']))throw new \InvalidArgumentException('Média absent : '.$e['file']);
+                    if(!Schedule::generated($e['file'])&&!is_file($media.'/'.$e['file']))throw new \InvalidArgumentException('Média absent : '.$e['file']);
                     if(isset($library[$e['file']]['duration']) && ($e['offset']??0)+$e['duration']>$library[$e['file']]['duration']+0.5)throw new \InvalidArgumentException('Durée supérieure au média : '.$e['file']);
                 }
                 if($next!==$entries){
