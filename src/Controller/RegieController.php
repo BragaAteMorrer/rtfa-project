@@ -297,7 +297,7 @@ final class RegieController
                     if(strlen($radio)>2048||!filter_var($radio,FILTER_VALIDATE_URL)||!is_array($url)||($url['scheme']??'')!=='https'||empty($url['host'])||isset($url['user'])||isset($url['pass'])||isset($url['fragment']))throw new \InvalidArgumentException('Flux radio HTTPS direct attendu, sans identifiants');
                 }
                 $next+=['guideAudio'=>$branding['guideAudio']??null,'guideBackground'=>$branding['guideBackground']??null,'clockBackground'=>$branding['clockBackground']??null];
-                foreach(['guideColor'=>'#ffffff','guideAccent'=>'#f2d89b','clockColor'=>'#ebebeb','clockAccent'=>'#f4c778','continuityBg'=>'#141b35'] as $key=>$default){
+                foreach(['guideColor'=>'#ffffff','guideAccent'=>'#f2d89b','clockColor'=>'#ebebeb','clockAccent'=>'#b53838','continuityBg'=>'#141b35'] as $key=>$default){
                     $value=$request->request->get($key,$branding[$key]??$default);
                     if(!preg_match('/^#[0-9a-fA-F]{6}$/D',$value))throw new \InvalidArgumentException('Couleur invalide');
                     $next[$key]=$value;
@@ -307,7 +307,7 @@ final class RegieController
                     if(!in_array($value,$choices,true))throw new \InvalidArgumentException('Style invalide');
                     $next[$key]=$value;
                 }
-                foreach(['guideSize'=>[80,130,100],'clockSize'=>[50,85,78],'guideVolume'=>[0,100,80],'clockVolume'=>[0,100,55]] as $key=>[$min,$max,$default]){
+                foreach(['guideSize'=>[80,130,100],'clockSize'=>[50,85,85],'guideVolume'=>[0,100,80],'clockVolume'=>[0,100,55]] as $key=>[$min,$max,$default]){
                     $value=filter_var($request->request->get($key,(string)($branding[$key]??$default)),FILTER_VALIDATE_INT);
                     if($value===false||$value<$min||$value>$max)throw new \InvalidArgumentException('Réglage hors limites');
                     $next[$key]=$value;
