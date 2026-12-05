@@ -112,11 +112,11 @@ function trafficCompile(slots,settings,catalog){
  const fallback=byFile.get(settings.fallback)||catalog.find(m=>m.category==='Programme de remplacement'&&m.duration>=1),opening=byFile.get(settings.opening)||catalog.find(m=>m.category==="Générique d'ouverture"&&m.duration>=1),closing=byFile.get(settings.closing)||catalog.find(m=>m.category==="Générique de fermeture"&&m.duration>=1);
  const ads=catalog.filter(m=>['Publicité','Autopromotion','Sponsoring','Jingle','Bande-annonce','Interlude'].includes(m.category)&&Math.floor(m.duration)>=1);
  let lastAd='';
- function add(m,title,start,len,offset=0){
+ function add(m,title,start,len,offset=0,hideLogo=false){
   if(len<=0)return;
   if(!m||offset+len>m.duration+0.001)throw Error('Durée média insuffisante : '+title);
   const e={file:m.file,title,start:new Date(start*1000).toISOString(),duration:len};
-  if(offset)e.offset=offset;if(settings.fade)e.fade=Math.min(settings.fade,Math.floor(len/2));
+  if(hideLogo)e.hideLogo=true;if(offset)e.offset=offset;if(settings.fade)e.fade=Math.min(settings.fade,Math.floor(len/2));
   out.push(e);
  }
  function fill(start,budget){
@@ -136,11 +136,11 @@ function trafficCompile(slots,settings,catalog){
   if(!prev||dayOf(prev)!==day){
    const lines=sorted.filter(s=>dayOf(s)===day&&s.type!=='closing').map(s=>({title:s.title,time:localInput(new Date(s.start)).slice(11,16)}));
    const guideStart=start-guideLength-clockReserve;
-   if(opening){const len=Math.floor(opening.duration);add(opening,opening.title,guideStart-len,len);}
+   if(opening){const len=Math.floor(opening.duration);add(opening,opening.title,guideStart-len,len,0,true);}
    out.push({file:'@guide',title:'Au programme aujourd’hui',start:new Date(guideStart*1000).toISOString(),duration:guideLength,lines});
   }
   const special=slot.type==='opening'?opening:slot.type==='closing'?closing:null;
-  if(special){const len=Math.floor(special.duration);if(len>slot.duration)throw Error('Générique trop long : '+slot.title);if(slot.type==='opening'){add(special,special.title,start,len);gap(start+len,end);}else{gap(start,end-len);add(special,special.title,end-len,len);}continue;}
+  if(special){const len=Math.floor(special.duration);if(len>slot.duration)throw Error('Générique trop long : '+slot.title);if(slot.type==='opening'){add(special,special.title,start,len,0,true);gap(start+len,end);}else{gap(start,end-len);add(special,special.title,end-len,len,0,true);}continue;}
   const linked=typeof catalogue!=='undefined'?catalogue.find(x=>x.id===slot.catalogId&&['confirme','confirmes','autorise','autorises','acquis'].includes(norm(x.rights)))?.file:null;
   const selected=slot.file||linked;
   const m=byFile.get(selected)||fallback;if(!m)throw Error('Aucun média pour '+slot.title+' — associer un média sur la timeline ou choisir un remplacement');
@@ -156,7 +156,7 @@ function trafficCompile(slots,settings,catalog){
   if(replacement&&cursor<end){
    while(cursor<end){const len=Math.min(content,end-cursor);add(m,slot.title,cursor,len);cursor+=len;if(out.length>5000)throw Error('Trop de répétitions du média de secours');}
   }else if(cursor<end)gap(cursor,end);
-  if(!next||localInput(new Date(next.start)).slice(0,10)!==day){if(closing&&slot.type!=='closing')add(closing,closing.title,end,Math.floor(closing.duration));}
+  if(!next||localInput(new Date(next.start)).slice(0,10)!==day){if(closing&&slot.type!=='closing')add(closing,closing.title,end,Math.floor(closing.duration),0,true);}
   else if(Date.parse(next.start)/1000>end)gap(end,Date.parse(next.start)/1000);
  }
  for(const slot of sorted.filter(isJT)){
