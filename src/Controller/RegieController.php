@@ -201,8 +201,23 @@ final class RegieController
             if($action==='traffic-import'){
                 $file=$request->files->get('table');
                 $sheet=filter_var($request->request->get('sheet','1'),FILTER_VALIDATE_INT);
-                if(!$file instanceof \Symfony\Component\HttpFoundation\File\UploadedFile||!$file->isValid()||$sheet===false||$sheet<1||$sheet>100)throw new \InvalidArgumentException('Tableau invalide');
-                return $this->response(['rows'=>TrafficImport::read($file->getPathname(),strtolower($file->getClientOriginalExtension()),$sheet)]);
+                if(!$file instanceof \Symfony\Component\HttpFoundation\File\UploadedFile||!$file->isValid()||$sheet===false||$sheet<0||$sheet>100)throw new \InvalidArgumentException('Tableau invalide');
+                $format=strtolower($file->getClientOriginalExtension());
+                if($sheet===0&&$format==='xlsx'){
+                    $best=null;$score=0;
+                    for($i=1;$i<=20;$i++){
+                        try{$rows=TrafficImport::read($file->getPathname(),$format,$i);}catch(\InvalidArgumentException $e){if($e->getMessage()==='Feuille introuvable')break;continue;}
+                        foreach(array_slice($rows,0,20) as $row){
+                            $head=array_map(fn($v)=>strtolower(strtr(trim($v),['é'=>'e','è'=>'e','ê'=>'e','É'=>'e','û'=>'u','à'=>'a','ô'=>'o'])),$row);
+                            $n=in_array('jour modele',$head,true)&&in_array('titre / element',$head,true)?10:count(array_intersect($head,['date','heure','titre','duree','programme','duration','title']));
+                            if($n>$score){$best=['rows'=>$rows,'sheet'=>$i];$score=$n;}
+                        }
+                        if($score===10)break;
+                    }
+                    if($best===null||$score<3)throw new \InvalidArgumentException('Aucune feuille de programmation reconnue. Choisir la feuille manuellement.');
+                    return $this->response($best);
+                }
+                return $this->response(['rows'=>TrafficImport::read($file->getPathname(),$format,max(1,$sheet)),'sheet'=>max(1,$sheet)]);
             }
             if($action==='account-save'){
                 $username=strtolower(trim($request->request->get('username','')));
