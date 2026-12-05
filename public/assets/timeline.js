@@ -40,22 +40,21 @@ function renderInteractiveTimeline(){
  const root=$('timeline');root.replaceChildren();$('gapSummary').textContent='';
  const toolbar=document.createElement('div');toolbar.className='timelineToolbar';
  const day=document.createElement('input');day.type='date';day.value=timelineDay||localInput(new Date(entries[0]?.start||Date.now())).slice(0,10);day.onchange=()=>{timelineDay=day.value;renderInteractiveTimeline();};
- const zoom=document.createElement('select');for(const n of [1,2,4,8,16,32])zoom.add(new Option('Zoom ×'+n,n));zoom.value=timelineZoom;zoom.onchange=()=>{timelineZoom=Number(zoom.value);renderInteractiveTimeline();};
+ const levels=[1,2,4,8,16,32,64,128,256,512,1024];const zoom=document.createElement('select');for(const n of levels)zoom.add(new Option('Zoom ×'+n,n));zoom.value=timelineZoom;zoom.onchange=()=>changeZoom(Number(zoom.value));const minus=button('−',()=>changeZoom(levels[Math.max(0,levels.indexOf(timelineZoom)-1)])),plus=button('+',()=>changeZoom(levels[Math.min(levels.length-1,levels.indexOf(timelineZoom)+1)]));function changeZoom(n,anchor){if(n===timelineZoom)return;const old=root.querySelector('.timelineViewport');const oldCanvas=root.querySelector('.timelineCanvas');const x=anchor??(old?.clientWidth||0)/2;const ratio=oldCanvas?(old.scrollLeft+x)/oldCanvas.offsetWidth:0;timelineZoom=n;renderInteractiveTimeline();const next=root.querySelector('.timelineViewport'),nextCanvas=root.querySelector('.timelineCanvas');if(next&&nextCanvas)next.scrollLeft=Math.max(0,ratio*nextCanvas.offsetWidth-x);}
  const snap=document.createElement('select');for(const n of [1,5,15,30,60])snap.add(new Option('Aimantation '+n+' s',n));snap.value=timelineSnap;snap.onchange=()=>timelineSnap=Number(snap.value);
  const undo=button('Annuler',()=>timelineRestore(timelineUndo,timelineRedo)),redo=button('Rétablir',()=>timelineRestore(timelineRedo,timelineUndo));undo.disabled=!timelineUndo.length;redo.disabled=!timelineRedo.length;
  const pick=document.createElement('select');pick.add(new Option('Média à déposer',''));for(const m of media.filter(m=>Number(m.duration)>=1))pick.add(new Option(m.title+' · '+duration(m.duration),m.file));const drag=button('Glisser le média',()=>notify('Choisir un média puis le glisser sur la piste'));drag.draggable=true;drag.ondragstart=ev=>{if(!timelineCanEdit()||!pick.value){ev.preventDefault();return;}ev.dataTransfer.setData('text/rtfa-media',pick.value);ev.dataTransfer.effectAllowed='copy';};
  const insertAt=document.createElement('input');insertAt.type='datetime-local';insertAt.step='1';insertAt.value=day.value+'T18:00:00';
  const insert=button('Insérer à l’heure',()=>{try{if(!timelineCanEdit())throw Error('Modification indisponible');timelineCommit(timelineInsert(entries,media.find(m=>m.file===pick.value),Date.parse(parisInstant(insertAt.value))));}catch(e){notify(e.message,true);}});
  const split=button('Scinder à l’heure',()=>{try{if(!timelineCanEdit()||!timelineSelection)throw Error('Sélectionner un bloc modifiable');timelineCommit(timelineSplit(entries,entries.indexOf(timelineSelection),Date.parse(parisInstant(insertAt.value))));timelineSelection=null;}catch(e){notify(e.message,true);}});
- toolbar.append(day,zoom,snap,undo,redo,pick,drag,insertAt,insert,split);root.append(toolbar);
+ toolbar.append(day,minus,zoom,plus,snap,undo,redo,pick,drag,insertAt,insert,split);root.append(toolbar);
  let begin,end;try{begin=Date.parse(parisInstant(day.value+'T00:00:00'));const d=new Date(day.value+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+1);end=Date.parse(parisInstant(d.toISOString().slice(0,10)+'T00:00:00'));}catch(e){return;}
  const visible=entries.filter(e=>Date.parse(e.start)<end&&Date.parse(e.start)+e.duration*1000>begin);
  
  const first=visible.length?Math.max(begin,Math.floor(Math.min(...visible.map(e=>Date.parse(e.start)))/3600000)*3600000):begin,last=visible.length?Math.min(end,Math.ceil(Math.max(...visible.map(e=>Date.parse(e.start)+e.duration*1000))/3600000)*3600000):end,span=Math.max(3600000,last-first);
  const viewport=document.createElement('div');viewport.className='timelineViewport';const canvas=document.createElement('div');canvas.className='timelineCanvas';canvas.style.width=Math.max(100,timelineZoom*100)+'%';
  const ruler=document.createElement('div');ruler.className='timelineRuler';
- const step=timelineZoom>=16?60000:timelineZoom>=8?300000:timelineZoom>=4?900000:1800000;
- for(let t=first;t<last;t+=step){const marker=document.createElement('span');marker.style.left=(t-first)/span*100+'%';marker.textContent=clockFmt.format(new Date(t));ruler.append(marker);}
+ 
  canvas.append(ruler);
  for(const [lane,label] of ['Programmes','Publicités / jingles','Continuité'].entries()){
   const track=document.createElement('div');track.className='timelineEditTrack';track.dataset.lane=lane;const title=document.createElement('span');title.className='timelineLaneLabel';title.textContent=label;track.append(title);track.ondragover=ev=>{if(timelineCanEdit()&&ev.dataTransfer.types.includes('text/rtfa-media')){ev.preventDefault();ev.dataTransfer.dropEffect='copy';}};track.ondrop=ev=>{ev.preventDefault();if(!timelineCanEdit())return;try{const m=media.find(m=>m.file===ev.dataTransfer.getData('text/rtfa-media')),rect=track.getBoundingClientRect(),at=Math.round((first+(ev.clientX-rect.left)/rect.width*span)/(timelineSnap*1000))*timelineSnap*1000;if(at<begin||at+Math.floor(m?.duration||0)*1000>end)throw Error('Insertion hors journée');timelineCommit(timelineInsert(entries,m,at));}catch(e){notify(e.message,true);}};
@@ -71,6 +70,9 @@ function renderInteractiveTimeline(){
   }canvas.append(track);
  }
  viewport.append(canvas);root.append(viewport);
+ const ticks=[1000,2000,5000,10000,15000,30000,60000,120000,300000,600000,900000,1800000,3600000,7200000,14400000];
+ function drawRuler(){const width=canvas.offsetWidth;if(!width)return;const step=ticks.find(s=>s/span*width>=85)||ticks[ticks.length-1];const from=first+viewport.scrollLeft/width*span,to=first+(viewport.scrollLeft+viewport.clientWidth)/width*span;ruler.replaceChildren();for(let t=Math.max(first,Math.floor(from/step)*step);t<=Math.min(last,to+step);t+=step){const marker=document.createElement('span');marker.style.left=(t-first)/span*100+'%';marker.textContent=clockFmt.format(new Date(t));ruler.append(marker);}}
+ viewport.addEventListener('scroll',drawRuler,{passive:true});viewport.addEventListener('wheel',ev=>{if(!ev.ctrlKey&&!ev.metaKey)return;ev.preventDefault();const i=levels.indexOf(timelineZoom);changeZoom(levels[Math.max(0,Math.min(levels.length-1,i+(ev.deltaY<0?1:-1)))],ev.clientX-viewport.getBoundingClientRect().left);},{passive:false});requestAnimationFrame(drawRuler);
  const help=document.createElement('p');help.textContent='Glisser un bloc pour le déplacer, ses poignées pour le rogner. Cliquer pour sélectionner, double-cliquer pour modifier les fondus. Déposer un média ou utiliser les commandes horaires. Les JT et blocs de continuité sont protégés contre le déplacement.';root.append(help);
 }
 let timelineDay='',timelineZoom=1,timelineSnap=1;
