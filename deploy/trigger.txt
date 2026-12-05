@@ -1,1 +1,1 @@
-RTFA v0.9.4.2 — retrait logo mire ouverture fermeture
+RTFA v0.10.0-alpha — service HLS et préparation locale
