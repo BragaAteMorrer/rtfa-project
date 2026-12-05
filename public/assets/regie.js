@@ -184,7 +184,7 @@ function renderAccounts(data){
  $('passwordForm').hidden=!currentOperator.username;
  const tabRights={production:'production-save',catalogue:'catalogue-save',supervision:null,schedule:'schedule',library:'metadata',monitor:null,operations:'mode',newsroom:'news-save',identity:'branding',audit:'*',accounts:'*',profile:null};
  for(const b of document.querySelectorAll('nav button[data-tab]')){
-  const right=tabRights[b.dataset.tab];b.hidden=b.dataset.tab==='supervision'?!['director','operator','technician'].includes(currentOperator.role):!!right&&!allowed(right);
+  const right=tabRights[b.dataset.tab];b.hidden=b.dataset.tab==='broadcast'?!['director','operator','technician','programmer'].includes(currentOperator.role):b.dataset.tab==='supervision'?!['director','operator','technician'].includes(currentOperator.role):!!right&&!allowed(right);
  }
  const selected=document.querySelector('nav button.selected');if(selected?.hidden)document.querySelector('[data-tab="monitor"]').click();
  for(const el of $('takeForm').elements)el.disabled=!allowed('take');
