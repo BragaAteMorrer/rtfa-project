@@ -280,6 +280,16 @@ final class RegieController
                 $width=filter_var($request->request->get('width','12'),FILTER_VALIDATE_INT);
                 if(strlen($name)>80||strlen($ticker)>500||strlen($logo)>24||!in_array($position,['top-right','top-left','bottom-right','bottom-left'],true)||$width===false||$width<5||$width>25)throw new \InvalidArgumentException('Habillage invalide');
                 $next=['name'=>$name,'ticker'=>$ticker,'logo'=>$logo,'position'=>$position,'width'=>$width,'logoImage'=>$branding['logoImage']??null,'mireImage'=>$branding['mireImage']??null];
+                $audioMode=$request->request->get('mireAudio',$branding['mireAudio']??'silent');
+                $radio=trim($request->request->get('mireRadio',$branding['mireRadio']??''));
+                $frequency=filter_var($request->request->get('mireFrequency',(string)($branding['mireFrequency']??1000)),FILTER_VALIDATE_INT);
+                $volume=filter_var($request->request->get('mireVolume',(string)($branding['mireVolume']??15)),FILTER_VALIDATE_INT);
+                if(!in_array($audioMode,['silent','tone','radio'],true)||!in_array($frequency,[400,440,800,1000],true)||$volume===false||$volume<0||$volume>100)throw new \InvalidArgumentException('Son de mire invalide');
+                if($radio!==''||$audioMode==='radio'){
+                    $url=parse_url($radio);
+                    if(strlen($radio)>2048||!filter_var($radio,FILTER_VALIDATE_URL)||!is_array($url)||($url['scheme']??'')!=='https'||empty($url['host'])||isset($url['user'])||isset($url['pass'])||isset($url['fragment']))throw new \InvalidArgumentException('Flux radio HTTPS direct attendu, sans identifiants');
+                }
+                $next+=['mireAudio'=>$audioMode,'mireRadio'=>$radio,'mireFrequency'=>$frequency,'mireVolume'=>$volume];
                 $dir=$var.'/identity';
                 if(!is_dir($dir)&&!mkdir($dir,0700,true)&&!is_dir($dir))throw new \RuntimeException('Stockage indisponible');
                 $new=[];
