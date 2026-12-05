@@ -104,7 +104,7 @@ function trafficCompile(slots,settings,catalog){
  if(!Number.isInteger(settings.fade)||settings.fade<0||settings.fade>5||!Number.isInteger(settings.breakEvery)||settings.breakEvery<0||settings.breakEvery>10800||!Number.isInteger(settings.adMax)||settings.adMax<0||settings.adMax>600)throw Error('Paramètres de calcul invalides');
  const isJT=s=>norm(s.category)==='jt'||/\b(journal|jt)\b/.test(norm(s.title));
  const dayOf=s=>localInput(new Date(s.start)).slice(0,10);
- const sorted=slots.filter(s=>s.type!=='opening').map(s=>{const e={...s};if(isJT(e)&&localInput(new Date(e.start)).slice(11,16)==='18:15')e.start=parisInstant(dayOf(e)+'T18:00:00');return e;}).sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));
+ const sorted=slots.filter(s=>s.type!=='opening').map(s=>{const e={...s};if(isJT(e)&&localInput(new Date(e.start)).slice(11,16)==='18:15'){e.start=parisInstant(dayOf(e)+'T18:00:00');e.title=e.title.replace(/18\s*h\s*15/gi,'18h');}return e;}).sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));
  const guideLength=settings.guide??60,clockReserve=settings.clock??15;
  if(!Number.isInteger(guideLength)||guideLength<5||guideLength>600||!Number.isInteger(clockReserve)||clockReserve<1||clockReserve>600)throw Error('Durées de continuité invalides');
  if(!sorted.length)throw Error('Aucun créneau');
