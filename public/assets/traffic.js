@@ -25,6 +25,33 @@ function trafficSeconds(raw,clock=false){
  if(!m||Number(m[2])>59||Number(m[3]||0)>59)throw Error('Durée ou heure invalide : '+s);
  return m[3]!==undefined?Number(m[1])*3600+Number(m[2])*60+Number(m[3]):clock?Number(m[1])*3600+Number(m[2])*60:Number(m[1])*60+Number(m[2]);
 }
+function militaryImport(rows){
+ const header=rows.findIndex(row=>row.map(norm).includes('jour modele')&&row.map(norm).includes('titre / element'));
+ if(header<0)return false;
+ const cols=rows[header].map(norm),get=(row,name)=>String(row[cols.indexOf(name)]??'').trim();
+ const monday=$('trafficMonday').value;
+ if(!monday||new Date(monday+'T12:00:00Z').getUTCDay()!==1)throw Error('Choisir un lundi pour dater la semaine modèle');
+ const days=['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'];
+ const next=[];
+ for(const row of rows.slice(header+1)){
+  const title=get(row,'titre / element');if(!title)continue;
+  const day=days.indexOf(norm(get(row,'jour modele')));
+  const date=get(row,'date');if(!date&&day<0)throw Error('Jour modèle absent : '+title);
+  const d=new Date(monday+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+Math.max(0,day));
+  const dayString=date?trafficDate(date).slice(0,10):d.toISOString().slice(0,10);
+  const start=trafficSeconds(get(row,'debut'),true),minutes=Number(get(row,'duree prevue (min)').replace(',','.'));
+  if(!Number.isFinite(start)||start<0||start>=86400||!Number.isFinite(minutes)||minutes<=0)throw Error('Horaire invalide : '+title);
+  const duration=Math.round(minutes*60),end=trafficSeconds(get(row,'fin'),true);
+  if((end-start+86400)%86400!==duration)throw Error('Durée incohérente : '+title);
+  const time=[Math.floor(start/3600),Math.floor(start/60)%60,start%60].map(v=>String(v).padStart(2,'0')).join(':');
+  const rights=norm(get(row,'droits du bloc')),approved=['confirme','confirmes','autorise','autorises','acquis'].includes(rights);
+  const support=get(row,'support / url');
+  const match=approved?media.find(m=>norm(m.file)===norm(support)||norm(m.title)===norm(title)):null;
+  const type=norm(title).startsWith('ouverture d’antenne')||norm(title).startsWith("ouverture d'antenne")?'opening':norm(title).startsWith('fermeture d’antenne')||norm(title).startsWith("fermeture d'antenne")?'closing':'program';
+  next.push({title,start:parisInstant(dayString+'T'+time),duration,file:match?.file||'',category:get(row,'categorie'),catalogId:get(row,'id catalogue'),rights:get(row,'droits du bloc'),type});
+ }
+ trafficDraft=next;trafficRender();$('trafficColumns').replaceChildren();$('trafficReport').textContent=next.length+' blocs MilitaryRP importés. Les droits non confirmés ne sont pas associés automatiquement.';return true;
+}
 function trafficMapping(){
  const root=$('trafficColumns');root.replaceChildren();
  const headers=importedRows[0]||[];
@@ -62,7 +89,7 @@ function trafficRender(){
  const root=$('trafficRows');root.replaceChildren();
  for(const slot of trafficDraft){
   const row=document.createElement('div');row.className='historyRow';
-  const label=document.createElement('span');label.textContent=dateFmt.format(new Date(slot.start))+' · '+slot.title+' · '+duration(slot.duration);
+  const label=document.createElement('span');label.textContent=dateFmt.format(new Date(slot.start))+' · '+slot.title+' · '+duration(slot.duration)+(slot.catalogId?' · '+slot.catalogId:'')+(slot.rights?' · Droits : '+slot.rights:'');
   const select=document.createElement('select');select.add(new Option('Média de remplacement',''));for(const m of media)select.add(new Option(m.title,m.file));select.value=slot.file;select.onchange=()=>slot.file=select.value;
   row.append(label,select,button('Retirer',()=>{trafficDraft=trafficDraft.filter(s=>s!==slot);trafficRender();}));root.append(row);
  }
@@ -70,10 +97,11 @@ function trafficRender(){
 $('trafficRead').onclick=()=>run(async()=>{
  const file=$('trafficFile').files[0];if(!file)throw Error('Sélectionner un fichier');
  const form=new FormData();form.set('table',file);form.set('sheet',$('trafficSheet').value);
- const d=await api('traffic-import',{method:'POST',body:form});importedRows=d.rows;trafficDraft=[];trafficRender();trafficMapping();
+ const d=await api('traffic-import',{method:'POST',body:form});importedRows=d.rows;trafficDraft=[];trafficRender();if(!militaryImport(importedRows))trafficMapping();
 });
 function trafficCompile(slots,settings,catalog){
  const byFile=new Map(catalog.map(m=>[m.file,m])),out=[],notes=[];
+ if(!Number.isInteger(settings.fade)||settings.fade<0||settings.fade>5||!Number.isInteger(settings.breakEvery)||settings.breakEvery<0||settings.breakEvery>10800||!Number.isInteger(settings.adMax)||settings.adMax<0||settings.adMax>600)throw Error('Paramètres de calcul invalides');
  const sorted=[...slots].sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));
  if(!sorted.length)throw Error('Aucun créneau');
  const fallback=byFile.get(settings.fallback),opening=byFile.get(settings.opening),closing=byFile.get(settings.closing);
@@ -100,7 +128,9 @@ function trafficCompile(slots,settings,catalog){
  for(let i=0;i<sorted.length;i++){
   const slot=sorted[i],start=Date.parse(slot.start)/1000,end=start+slot.duration,day=localInput(new Date(start*1000)).slice(0,10),prev=sorted[i-1],next=sorted[i+1];
   if(prev&&Date.parse(prev.start)/1000+prev.duration>start)throw Error('Créneaux superposés : '+slot.title);
-  if(!prev||localInput(new Date(prev.start)).slice(0,10)!==day){if(opening){const len=Math.floor(opening.duration);add(opening,opening.title,start-len,len);}}
+  if(slot.type!=='opening'&&(!prev||localInput(new Date(prev.start)).slice(0,10)!==day)){if(opening){const len=Math.floor(opening.duration);add(opening,opening.title,start-len,len);}}
+  const special=slot.type==='opening'?opening:slot.type==='closing'?closing:null;
+  if(special){const len=Math.floor(special.duration);if(len>slot.duration)throw Error('Générique trop long : '+slot.title);if(slot.type==='opening'){add(special,special.title,start,len);gap(start+len,end);}else{gap(start,end-len);add(special,special.title,end-len,len);}continue;}
   const m=byFile.get(slot.file)||fallback;if(!m)throw Error('Aucun média pour '+slot.title);
   const replacement=!byFile.has(slot.file);if(replacement)notes.push('Remplacement : '+slot.title);
   const content=Math.floor(m.duration);if(content<1)throw Error('Durée manquante : '+slot.title);
@@ -109,12 +139,12 @@ function trafficCompile(slots,settings,catalog){
   while(remaining>0){
    const len=settings.breakEvery?Math.min(remaining,settings.breakEvery):remaining;
    add(m,slot.title,cursor,len,offset);cursor+=len;offset+=len;remaining-=len;
-   if(remaining&&settings.adMax){const budget=Math.min(settings.adMax,end-cursor-remaining);cursor+=fill(cursor,Math.max(0,budget));}
+   if(remaining&&settings.adMax&&!replacement&&norm(slot.category)!=='information'){const budget=Math.min(settings.adMax,end-cursor-remaining);cursor+=fill(cursor,Math.max(0,budget));}
   }
   if(replacement&&cursor<end){
    while(cursor<end){const len=Math.min(content,end-cursor);add(m,slot.title,cursor,len);cursor+=len;if(out.length>5000)throw Error('Trop de répétitions du média de secours');}
   }else if(cursor<end)gap(cursor,end);
-  if(!next||localInput(new Date(next.start)).slice(0,10)!==day){if(closing)add(closing,closing.title,end,Math.floor(closing.duration));}
+  if(!next||localInput(new Date(next.start)).slice(0,10)!==day){if(closing&&slot.type!=='closing')add(closing,closing.title,end,Math.floor(closing.duration));}
   else if(Date.parse(next.start)/1000>end)gap(end,Date.parse(next.start)/1000);
  }
  out.sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));
@@ -140,4 +170,5 @@ function trafficViews(){
   root.append(col);
  }
 }
+const mondayDate=new Date(localInput(new Date()).slice(0,10)+'T12:00:00Z');mondayDate.setUTCDate(mondayDate.getUTCDate()-((mondayDate.getUTCDay()+6)%7));$('trafficMonday').value=mondayDate.toISOString().slice(0,10);
 $('trafficWeek').value=localInput(new Date()).slice(0,10);$('trafficView').onchange=trafficViews;$('trafficWeek').onchange=trafficViews;
