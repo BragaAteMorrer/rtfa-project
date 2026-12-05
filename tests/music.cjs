@@ -1,0 +1,15 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const script=fs.readFileSync('public/assets/music-studio.js','utf8'),ctx=vm.createContext({Date,Math,Map,Number,Error});
+vm.runInContext(script.slice(0,script.indexOf('let musicSelection')),ctx);
+const pool=[{file:'a.mp4',title:'A',duration:30},{file:'b.webm',title:'B',duration:20}];
+const opt={start:Date.parse('2026-12-07T17:00:00Z'),seconds:60,title:'Jukebox',fade:1,order:'alphabetical'};
+const a=ctx.musicBuild(pool,opt);
+assert.equal(a.tracks,2);assert.equal(a.remaining,10);
+assert.equal(a.entries[0].file,'a.mp4');
+const b=ctx.musicBuild(pool,{...opt,seconds:120,repeat:true});
+assert.ok(b.tracks>2);assert.ok(b.remaining>=0);
+const c=ctx.musicBuild(pool,{...opt,intro:{file:'intro.mp4',title:'Intro',duration:10}});
+assert.equal(c.entries[0].file,'intro.mp4');assert.equal(c.remaining,0);
+assert.throws(()=>ctx.musicBuild([],opt),/Aucun morceau/);
+console.log('Music Studio tests OK');
