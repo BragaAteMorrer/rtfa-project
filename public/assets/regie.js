@@ -76,7 +76,7 @@ $('publish').onclick=()=>run(async()=>{if(editing)throw Error('Terminer ou annul
 $('filter').oninput=renderMedia;
 for(const id of ['uploadCategory','editCategory'])for(const c of categories)$(id).add(new Option(c,c));
 $('upload').elements.namedItem('media').onchange=e=>{
-  const file=e.target.files[0];if(!file)return;const f=$('upload');if(!f.elements.namedItem('title').value)f.elements.namedItem('title').value=file.name.replace(/\.webm$/i,'');
+  const file=e.target.files[0];if(!file)return;const f=$('upload');if(!f.elements.namedItem('title').value)f.elements.namedItem('title').value=file.name.replace(/\.(webm|mp4)$/i,'');
   const v=document.createElement('video');v.preload='metadata';const url=URL.createObjectURL(file);v.onloadedmetadata=()=>{if(Number.isFinite(v.duration))f.elements.namedItem('duration').value=Math.floor(v.duration*10)/10;URL.revokeObjectURL(url);};v.onerror=()=>URL.revokeObjectURL(url);v.src=url;
 };
 
@@ -85,13 +85,14 @@ $('uploadCancel').onclick=()=>{stopUpload=true;};
 function uploadPost(action,fields){return api(action,{method:'POST',body:fields instanceof FormData?fields:new URLSearchParams(fields)});}
 $('upload').onsubmit=e=>{e.preventDefault();run(async()=>{
  const f=$('upload'),p=$('progress'),file=f.elements.namedItem('media').files[0];
- if(!file||file.size<4||file.size>1073741824)throw Error('Choisir un fichier WebM de 1 Gio maximum');
+ if(!file||file.size<4||file.size>1073741824)throw Error('Choisir un fichier WebM ou MP4 de 1 Gio maximum');
  // Fingerprint the selected file before using a locally stored resume token.
  const sample=await file.slice(0,65536).arrayBuffer(),tail=await file.slice(Math.max(0,file.size-65536)).arrayBuffer();
  const signature=new Uint8Array(sample.byteLength+tail.byteLength);signature.set(new Uint8Array(sample));signature.set(new Uint8Array(tail),sample.byteLength);
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',signature)),n=>n.toString(16).padStart(2,'0')).join('');
  const key='rtfa-upload:'+file.size+':'+hash;
- const fields={title:f.elements.namedItem('title').value,category:f.elements.namedItem('category').value,duration:f.elements.namedItem('duration').value,size:String(file.size)};
+ const format=file.name.split('.').pop().toLowerCase();if(!['webm','mp4'].includes(format))throw Error('Format non accepté');
+ const fields={format,title:f.elements.namedItem('title').value,category:f.elements.namedItem('category').value,duration:f.elements.namedItem('duration').value,size:String(file.size)};
  let saved=null;try{saved=JSON.parse(localStorage.getItem(key));}catch{}
  stopUpload=false;p.hidden=false;p.value=0;$('uploadCancel').hidden=false;
  try{
