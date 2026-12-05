@@ -184,10 +184,10 @@ final class RegieController
                 $relative=[];
                 foreach($items as $item){
                     if(!is_file($media.'/'.$item['file']))throw new \InvalidArgumentException('Média absent');
-                    if(isset($library[$item['file']]['duration'])&&$item['duration']>$library[$item['file']]['duration']+0.5)throw new \InvalidArgumentException('Durée média dépassée');
+                    if(isset($library[$item['file']]['duration'])&&($item['offset']??0)+$item['duration']>$library[$item['file']]['duration']+0.5)throw new \InvalidArgumentException('Durée média dépassée');
                     $offset=strtotime($item['start'])-$origin;
                     if($offset+$item['duration']>86400)throw new \InvalidArgumentException('Un modèle est limité à 24 heures');
-                    $relative[]=['file'=>$item['file'],'title'=>$item['title'],'duration'=>$item['duration'],'offset'=>$offset];
+                    $relative[]=['file'=>$item['file'],'title'=>$item['title'],'duration'=>$item['duration'],'offset'=>$offset,'sourceOffset'=>$item['offset']??0,'fade'=>$item['fade']??0];
                 }
                 $id=bin2hex(random_bytes(12));
                 $templates[$id]=['id'=>$id,'name'=>$name,'entries'=>$relative,'created'=>gmdate('c')];
@@ -349,7 +349,7 @@ final class RegieController
                 $next=Schedule::validate($body['entries']);
                 foreach($next as $e){
                     if(!is_file($media.'/'.$e['file']))throw new \InvalidArgumentException('Média absent : '.$e['file']);
-                    if(isset($library[$e['file']]['duration']) && $e['duration']>$library[$e['file']]['duration']+0.5)throw new \InvalidArgumentException('Durée supérieure au média : '.$e['file']);
+                    if(isset($library[$e['file']]['duration']) && ($e['offset']??0)+$e['duration']>$library[$e['file']]['duration']+0.5)throw new \InvalidArgumentException('Durée supérieure au média : '.$e['file']);
                 }
                 if($next!==$entries){
                     array_unshift($history,['id'=>bin2hex(random_bytes(12)),'at'=>gmdate('c'),'entries'=>$entries]);
@@ -387,7 +387,7 @@ final class RegieController
                 }else{
                     $name=$request->request->get('file','');
                     if(!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4)$/D',$name)||!is_file($media.'/'.$name))throw new \InvalidArgumentException('Média inconnu');
-                    foreach($entries as $e)if($e['file']===$name && $e['duration']>$duration+0.5)throw new \InvalidArgumentException('Durée incompatible avec le conducteur');
+                    foreach($entries as $e)if($e['file']===$name && ($e['offset']??0)+$e['duration']>$duration+0.5)throw new \InvalidArgumentException('Durée incompatible avec le conducteur');
                 }
                 $library[$name]=['title'=>$title,'category'=>$category,'duration'=>$duration];
                 $this->store($var.'/library.json',$library);
