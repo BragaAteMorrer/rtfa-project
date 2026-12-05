@@ -28,6 +28,11 @@ final class RegieController
         return is_file($path) ? json_decode(file_get_contents($path),true,512,JSON_THROW_ON_ERROR) : [];
     }
 
+    private function mediaHeader(string $data,string $format): bool
+    {
+        if($format==='webm')return substr($data,0,4)==="\x1a\x45\xdf\xa3";
+        return $format==='mp4'&&strlen($data)>=12&&substr($data,4,4)==='ftyp'&&unpack('N',substr($data,0,4))[1]>=16;
+    }
     private const ROLES=['director','programmer','operator','editor','journalist','technician','observer'];
     private const RIGHTS=[
         'director'=>['*'],
@@ -134,9 +139,9 @@ final class RegieController
             }
             if($request->isMethod('GET') && $action==='state'){
                 $files=[];
-                foreach(glob($media.'/*.webm')?:[] as $path){
+                foreach(glob($media.'/*.{webm,mp4}',GLOB_BRACE)?:[] as $path){
                     $name=basename($path);
-                    if(!preg_match('/^[a-zA-Z0-9_-]+\.webm$/D',$name)||!is_file($path))continue;
+                    if(!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4)$/D',$name)||!is_file($path))continue;
                     $files[]=['file'=>$name,'title'=>$library[$name]['title']??$name,'category'=>$library[$name]['category']??'Autre','duration'=>$library[$name]['duration']??null,'bytes'=>filesize($path)];
                 }
                 return $this->response(['csrf'=>$csrf,'revision'=>$revision,'entries'=>$entries,'media'=>$files,'serverTime'=>microtime(true),'uploadLimit'=>ini_get('upload_max_filesize'),'mode'=>$mode,'history'=>array_map(fn($h)=>['id'=>$h['id'],'at'=>$h['at'],'count'=>count($h['entries'])],$history),'storageBytes'=>array_sum(array_column($files,'bytes')),'branding'=>$branding,'news'=>in_array($role,['director','editor','journalist'],true)?$news:[],'audit'=>$role==='director'?$audit:[],'templates'=>array_values($templates),'user'=>['username'=>$user['username'],'name'=>$user['name'],'role'=>$role,'rights'=>$rights],'accounts'=>$role==='director'?array_values(array_map(fn($u)=>array_intersect_key($u,array_flip(['username','name','role','enabled'])),$accounts)):[]]);
@@ -210,6 +215,8 @@ final class RegieController
                     $category=$request->request->get('category','Autre');
                     $duration=filter_var($request->request->get('duration'),FILTER_VALIDATE_FLOAT);
                     $size=filter_var($request->request->get('size'),FILTER_VALIDATE_INT);
+                    $format=$request->request->get('format','webm');
+                    if(!in_array($format,['webm','mp4'],true))throw new \InvalidArgumentException('Format invalide');
                     if($title===''||strlen($title)>200||!in_array($category,['JT','Météo du Front','Émission','Publicité','Jingle','Bande-annonce','Documentaire','Autre'],true)||$duration===false||!is_finite($duration)||$duration<=0||$duration>86400||$size===false||$size<4||$size>1073741824)throw new \InvalidArgumentException('Métadonnées invalides ou fichier supérieur à 1 Gio');
                     $active=glob($dir.'/*.json')?:[];
                     $reserved=0;
@@ -217,7 +224,7 @@ final class RegieController
                     if(count($active)>=4||$reserved+$size>2147483648)throw new \InvalidArgumentException('Limite des imports temporaires atteinte');
                     if(disk_free_space($dir)<$size+67108864)throw new \InvalidArgumentException('Espace disque insuffisant');
                     $id=bin2hex(random_bytes(16));
-                    $this->store($dir.'/'.$id.'.json',['title'=>$title,'category'=>$category,'duration'=>$duration,'size'=>$size]);
+                    $this->store($dir.'/'.$id.'.json',['title'=>$title,'category'=>$category,'duration'=>$duration,'size'=>$size,'format'=>$format]);
                     return $this->response(['id'=>$id,'offset'=>0]);
                 }
                 $id=$request->request->get('id','');
@@ -235,7 +242,7 @@ final class RegieController
                     if($position!==$offset)return $this->response(['error'=>'Position incorrecte','offset'=>$offset],409);
                     $data=file_get_contents($chunk->getPathname());
                     if($data===false||$offset+strlen($data)>$meta['size'])throw new \InvalidArgumentException('Bloc hors limites');
-                    if($offset===0&&substr($data,0,4)!=="\x1a\x45\xdf\xa3")throw new \InvalidArgumentException('Conteneur EBML/WebM attendu');
+                    if($offset===0&&!$this->mediaHeader($data,$meta['format']??'webm'))throw new \InvalidArgumentException('Conteneur WebM ou MP4 invalide');
                     $handle=fopen($part,'c+b');
                     if(!$handle)throw new \RuntimeException('Écriture impossible');
                     try {
@@ -245,7 +252,7 @@ final class RegieController
                     return $this->response(['offset'=>$offset+strlen($data)]);
                 }
                 if($offset!==$meta['size']||!is_file($part))throw new \InvalidArgumentException('Import incomplet');
-                $name=$id.'.webm';
+                $name=$id.'.'.($meta['format']??'webm');
                 if(is_file($media.'/'.$name))throw new \RuntimeException('Collision de média');
                 if(!rename($part,$media.'/'.$name))throw new \RuntimeException('Publication du média impossible');
                 chmod($media.'/'.$name,0644);
@@ -258,7 +265,7 @@ final class RegieController
                 $file=$request->request->get('file','');
                 $title=trim($request->request->get('title',''));
                 $duration=filter_var($request->request->get('duration'),FILTER_VALIDATE_FLOAT);
-                if(!preg_match('/^[a-zA-Z0-9_-]+\.webm$/D',$file)||!is_file($media.'/'.$file)||$title===''||strlen($title)>200||$duration===false||!is_finite($duration)||$duration<=0||$duration>86400)throw new \InvalidArgumentException('Média ou durée invalide');
+                if(!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4)$/D',$file)||!is_file($media.'/'.$file)||$title===''||strlen($title)>200||$duration===false||!is_finite($duration)||$duration<=0||$duration>86400)throw new \InvalidArgumentException('Média ou durée invalide');
                 if(!isset($library[$file]['duration'])||$duration>$library[$file]['duration'])throw new \InvalidArgumentException('Durée média non vérifiée ou dépassée');
                 $now=microtime(true);
                 $this->store($var.'/antenna-mode.json',['mode'=>'manual','program'=>['file'=>$file,'title'=>$title,'start'=>$now,'end'=>$now+$duration]]);
@@ -344,7 +351,7 @@ final class RegieController
             }
             if($action==='delete'){
                 $name=$request->request->get('file','');
-                if(!preg_match('/^[a-zA-Z0-9_-]+\.webm$/D',$name)||!is_file($media.'/'.$name))throw new \InvalidArgumentException('Média inconnu');
+                if(!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4)$/D',$name)||!is_file($media.'/'.$name))throw new \InvalidArgumentException('Média inconnu');
                 if($mode==='manual'&&($control['program']['file']??null)===$name)throw new \InvalidArgumentException('Média en diffusion');
                 foreach($entries as $e)if($e['file']===$name)throw new \InvalidArgumentException('Média référencé dans le conducteur');
                 foreach($history as $h)foreach($h['entries'] as $e)if($e['file']===$name)throw new \InvalidArgumentException('Média conservé par une version historique');
@@ -362,13 +369,14 @@ final class RegieController
                     $file=$request->files->get('media');
                     if(!$file instanceof \Symfony\Component\HttpFoundation\File\UploadedFile||!$file->isValid())throw new \InvalidArgumentException('Envoi invalide ou trop volumineux');
                     $size=$file->getSize();
-                    if($size<4||$size>536870912||file_get_contents($file->getPathname(),false,null,0,4)!=="\x1a\x45\xdf\xa3")throw new \InvalidArgumentException('Conteneur EBML/WebM attendu (512 Mio maximum)');
-                    $name=bin2hex(random_bytes(16)).'.webm';
+                    $format=strtolower($file->getClientOriginalExtension());
+                    if($size<4||$size>536870912||!$this->mediaHeader((string)file_get_contents($file->getPathname(),false,null,0,16),$format))throw new \InvalidArgumentException('Conteneur WebM ou MP4 attendu (512 Mio maximum)');
+                    $name=bin2hex(random_bytes(16)).'.'.$format;
                     if(!is_dir($media))throw new \RuntimeException('Médiathèque indisponible');
                     $file->move($media,$name);chmod($media.'/'.$name,0644);
                 }else{
                     $name=$request->request->get('file','');
-                    if(!preg_match('/^[a-zA-Z0-9_-]+\.webm$/D',$name)||!is_file($media.'/'.$name))throw new \InvalidArgumentException('Média inconnu');
+                    if(!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4)$/D',$name)||!is_file($media.'/'.$name))throw new \InvalidArgumentException('Média inconnu');
                     foreach($entries as $e)if($e['file']===$name && $e['duration']>$duration+0.5)throw new \InvalidArgumentException('Durée incompatible avec le conducteur');
                 }
                 $library[$name]=['title'=>$title,'category'=>$category,'duration'=>$duration];
