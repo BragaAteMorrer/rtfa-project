@@ -2,6 +2,7 @@
 namespace App\Controller;
 
 use App\Service\Schedule;
+use App\Service\Catalogue;
 use App\Service\TrafficImport;
 use App\Service\Audience;
 use Symfony\Component\HttpFoundation\{Request,JsonResponse};
@@ -37,7 +38,7 @@ final class RegieController
     private const ROLES=['director','programmer','operator','editor','journalist','technician','observer'];
     private const RIGHTS=[
         'director'=>['*'],
-        'programmer'=>['schedule','history','template-save','template-delete','traffic-import'],
+        'programmer'=>['schedule','history','template-save','template-delete','traffic-import','catalogue-save','catalogue-import','catalogue-delete'],
         'operator'=>['take','mode'],
         'editor'=>['news-save'],
         'journalist'=>['news-save'],
@@ -126,6 +127,7 @@ final class RegieController
             $news=$this->library($var.'/newsroom.json');
             $audit=$this->library($var.'/audit.json');
             $templates=$this->library($var.'/templates.json');
+            $catalogue=$this->library($var.'/catalogue.json');
             $history=$this->library($var.'/schedule-history.json');
             $revision=hash('sha256',json_encode($entries,JSON_THROW_ON_ERROR));
             if($request->isMethod('GET') && $action==='supervision'){
@@ -145,13 +147,30 @@ final class RegieController
                     if(!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4)$/D',$name)||!is_file($path))continue;
                     $files[]=['file'=>$name,'title'=>$library[$name]['title']??$name,'category'=>$library[$name]['category']??'Autre','duration'=>$library[$name]['duration']??null,'bytes'=>filesize($path)];
                 }
-                return $this->response(['csrf'=>$csrf,'revision'=>$revision,'entries'=>$entries,'media'=>$files,'serverTime'=>microtime(true),'uploadLimit'=>ini_get('upload_max_filesize'),'mode'=>$mode,'history'=>array_map(fn($h)=>['id'=>$h['id'],'at'=>$h['at'],'count'=>count($h['entries'])],$history),'storageBytes'=>array_sum(array_column($files,'bytes')),'branding'=>$branding,'news'=>in_array($role,['director','editor','journalist'],true)?$news:[],'audit'=>$role==='director'?$audit:[],'templates'=>array_values($templates),'user'=>['username'=>$user['username'],'name'=>$user['name'],'role'=>$role,'rights'=>$rights],'accounts'=>$role==='director'?array_values(array_map(fn($u)=>array_intersect_key($u,array_flip(['username','name','role','enabled'])),$accounts)):[]]);
+                return $this->response(['csrf'=>$csrf,'revision'=>$revision,'entries'=>$entries,'media'=>$files,'serverTime'=>microtime(true),'uploadLimit'=>ini_get('upload_max_filesize'),'mode'=>$mode,'history'=>array_map(fn($h)=>['id'=>$h['id'],'at'=>$h['at'],'count'=>count($h['entries'])],$history),'storageBytes'=>array_sum(array_column($files,'bytes')),'branding'=>$branding,'news'=>in_array($role,['director','editor','journalist'],true)?$news:[],'audit'=>$role==='director'?$audit:[],'templates'=>array_values($templates),'catalogue'=>array_values($catalogue),'catalogueRevision'=>hash('sha256',json_encode($catalogue,JSON_THROW_ON_ERROR)),'user'=>['username'=>$user['username'],'name'=>$user['name'],'role'=>$role,'rights'=>$rights],'accounts'=>$role==='director'?array_values(array_map(fn($u)=>array_intersect_key($u,array_flip(['username','name','role','enabled'])),$accounts)):[]]);
             }
             if(!$request->isMethod('POST'))return $this->response(['error'=>'Méthode interdite'],405);
             $record=function(string $event,string $detail)use($var,&$audit,$user):void{
                 array_unshift($audit,['at'=>gmdate('c'),'event'=>$event,'detail'=>$detail,'actor'=>$user['username']?:'root']);
                 $this->store($var.'/audit.json',array_slice($audit,0,500));
             };
+            if(in_array($action,['catalogue-save','catalogue-import','catalogue-delete'],true)){
+                $body=json_decode($request->getContent(),true,512,JSON_THROW_ON_ERROR);
+                if(!is_array($body)||($body['revision']??null)!==hash('sha256',json_encode($catalogue,JSON_THROW_ON_ERROR)))return $this->response(['error'=>'Catalogue modifié : actualiser avant de sauvegarder'],409);
+                $exists=fn($file)=>is_file($media.'/'.$file);
+                if($action==='catalogue-delete'){
+                    $id=$body['id']??'';
+                    if(!is_string($id)||!isset($catalogue[$id]))throw new \InvalidArgumentException('Fiche inconnue');
+                    unset($catalogue[$id]);
+                }elseif($action==='catalogue-save'){
+                    $item=Catalogue::validate($body['item']??[],$exists);$catalogue[$item['id']]=$item;
+                    if(count($catalogue)>5000)throw new \InvalidArgumentException('Catalogue complet');
+                    ksort($catalogue);
+                }else $catalogue=Catalogue::merge($catalogue,$body['items']??[],$exists);
+                $this->store($var.'/catalogue.json',$catalogue);
+                $record('CATALOGUE',$action.' / '.count($catalogue).' fiches');
+                return $this->response(['ok'=>true,'catalogue'=>array_values($catalogue),'catalogueRevision'=>hash('sha256',json_encode($catalogue,JSON_THROW_ON_ERROR))]);
+            }
             if($action==='traffic-import'){
                 $file=$request->files->get('table');
                 $sheet=filter_var($request->request->get('sheet','1'),FILTER_VALIDATE_INT);
@@ -394,6 +413,7 @@ final class RegieController
             if($action==='delete'){
                 $name=$request->request->get('file','');
                 if(!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4)$/D',$name)||!is_file($media.'/'.$name))throw new \InvalidArgumentException('Média inconnu');
+                foreach($catalogue as $item)if(($item['file']??null)===$name)throw new \InvalidArgumentException('Média associé au catalogue');
                 if($mode==='manual'&&($control['program']['file']??null)===$name)throw new \InvalidArgumentException('Média en diffusion');
                 foreach($entries as $e)if($e['file']===$name)throw new \InvalidArgumentException('Média référencé dans le conducteur');
                 foreach($history as $h)foreach($h['entries'] as $e)if($e['file']===$name)throw new \InvalidArgumentException('Média conservé par une version historique');
