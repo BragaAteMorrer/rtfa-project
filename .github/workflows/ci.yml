@@ -26,3 +26,7 @@ jobs:
       - run: node tests/timeline.cjs
       - run: node tests/music.cjs
       - run: bash tests/http-smoke.sh
+
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: python3 -m pip install Pillow tzdata
+      - run: python3 tests/broadcast-smoke.py
