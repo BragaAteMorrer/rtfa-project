@@ -22,3 +22,8 @@ assert.throws(()=>split(list,2,t+130000),/protégé/);
 assert.equal(insert(list,media[0],t+200000).length,4);
 assert.throws(()=>insert(list,media[0],t+1000),/Chevauchement/);
 console.log('Timeline regression tests OK');
+
+assert.equal(ctx.timelineDelete(list,0).length,2);
+assert.equal(list.length,3);
+assert.throws(()=>ctx.timelineDelete(list,1),/protégé/);
+assert.throws(()=>ctx.timelineDelete(list,2),/protégé/);
