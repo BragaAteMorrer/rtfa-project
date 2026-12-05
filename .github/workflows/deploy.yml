@@ -38,6 +38,7 @@ jobs:
           node tests/music.cjs
           php tests/planning.php
           php tests/production.php
+          python3 -m py_compile tools/prepare-broadcast.py
           bash -n deploy/o2switch.sh
           bash tests/http-smoke.sh
           tar -czf /tmp/rtfa-release.tar.gz composer.json composer.lock config public src tests tools vendor
