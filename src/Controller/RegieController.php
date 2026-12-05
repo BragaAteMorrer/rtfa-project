@@ -139,6 +139,15 @@ final class RegieController
             $projects=$this->library($var.'/planning.json');$profile=$this->library($var.'/traffic-profile.json');
             $history=$this->library($var.'/schedule-history.json');
             $revision=hash('sha256',json_encode($entries,JSON_THROW_ON_ERROR));
+            if($request->isMethod('GET') && $action==='broadcast-status'){
+                if(!in_array($role,['director','operator','technician','programmer'],true))return $this->response(['error'=>'Permission insuffisante'],403);
+                $index=$this->library($var.'/broadcast-index.json');
+                $hash=is_file($var.'/schedule.json')?hash_file('sha256',$var.'/schedule.json'):hash('sha256','[]');
+                $start=$index['start']??null;$durations=$index['durations']??[];
+                $end=is_int($start)?$start+array_sum($durations):null;
+                $state=!$index?'unprepared':(($index['scheduleHash']??null)!==$hash?'stale':($mode!=='auto'?'suspended':(time()<$start?'scheduled':(time()>=$end?'expired':(time()<$start+array_sum(array_slice($durations,0,3))?'warming':'ready')))));
+                return $this->response(['state'=>$state,'start'=>$start,'end'=>$end,'segments'=>count($durations),'mode'=>$mode,'serverTime'=>time(),'url'=>'/live/index.m3u8']);
+            }
             if($request->isMethod('GET') && $action==='supervision'){
                 if(!in_array($role,['director','operator','technician'],true))return $this->response(['error'=>'Permission insuffisante'],403);
                 $audience=Audience::snapshot($var);
