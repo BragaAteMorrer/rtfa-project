@@ -57,7 +57,7 @@ async function load({keepDraft=false}={}){
   const data=await api('state');csrf=data.csrf;media=data.media;
   templates=data.templates||[];renderTemplates();if(!keepDraft){resetTimelineHistory();cancelEntryEdit();entries=data.entries;revision=data.revision;setDirty(false);}
   clockDelta=data.serverTime*1000-Date.now();$('limit').textContent='Limite PHP : '+data.uploadLimit;
-  previewBrand=data.branding||{};showWorkspace();renderAccounts(data);renderMedia();renderEntries();renderOperations(data);renderStudio(data);trafficMedia();catalogueRender(data);identityPreviewLoad(data.branding);
+  previewLoadBrand(data.branding);showWorkspace();renderAccounts(data);renderMedia();renderEntries();renderOperations(data);renderStudio(data);trafficMedia();catalogueRender(data);identityPreviewLoad(data.branding);
 }
 async function run(fn){if(pending)return;pending=true;$('publish').disabled=true;try{await fn();}catch(e){notify(e.message,true);}finally{pending=false;$('publish').disabled=!dirty;}}
 $('loginForm').addEventListener('submit',e=>{e.preventDefault();run(async()=>{const f=e.currentTarget||$('loginForm');await api('login',{method:'POST',body:new FormData(f)});f.reset();await load();notify('Régie ouverte');});});
