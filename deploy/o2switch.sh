@@ -6,10 +6,10 @@ sha=${1:?release SHA required}
 root="$HOME/rtfa-deploy"
 archive="$root/incoming-$sha.tar.gz"
 release="$root/releases/$sha-$(date +%s)-$$"
-mkdir -p "$root/releases" "$root/shared/var" "$root/shared/media"
+mkdir -p "$root/releases" "$root/shared/var" "$root/shared/media" "$root/shared/broadcast"
 chmod 711 "$root" "$root/releases" "$root/shared"
 chmod 700 "$root/shared/var"
-chmod 755 "$root/shared/media"
+chmod 755 "$root/shared/media" "$root/shared/broadcast"
 exec 9>"$root/deploy.lock"
 flock -n 9 || { echo "Deployment already running"; exit 1; }
 php=/opt/alt/php85/usr/bin/php
@@ -63,6 +63,19 @@ fi
 [[ ! -e "$release/var" && ! -e "$release/public/media" ]]
 ln -s "$root/shared/var" "$release/var"
 ln -s "$root/shared/media" "$release/public/media"
+ln -s "$root/shared/broadcast" "$release/public/broadcast"
+cat > "$root/shared/broadcast/.htaccess" <<'BROADCAST_RULES'
+Options -Indexes
+<FilesMatch "^(?!seg[0-9]{6}\.ts$).+">
+    Require all denied
+</FilesMatch>
+AddType video/mp2t .ts
+<IfModule mod_headers.c>
+Header set Cache-Control "public, max-age=86400, immutable"
+Header always set X-Content-Type-Options "nosniff"
+</IfModule>
+BROADCAST_RULES
+chmod 644 "$root/shared/broadcast/.htaccess"
 "$php" -r 'require $argv[1];' "$release/vendor/autoload.php"
 "$php" "$release/tests/schedule.php"
 printf '%s\n' "$sha" > "$release/public/release.txt"
