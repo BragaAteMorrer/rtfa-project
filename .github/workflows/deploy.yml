@@ -35,6 +35,8 @@ jobs:
           php tests/schedule.php
           node tests/traffic.cjs
           node tests/timeline.cjs
+          node tests/music.cjs
+          php tests/planning.php
           bash -n deploy/o2switch.sh
           bash tests/http-smoke.sh
           tar -czf /tmp/rtfa-release.tar.gz composer.json composer.lock config public src tests tools vendor
