@@ -12,8 +12,8 @@ function previewRender(force=false){
  if(previewRunning)previewTime=previewBase+performance.now()-previewAnchor;
  const within=x=>Date.parse(x.start)<=previewTime&&previewTime<Date.parse(x.start)+x.duration*1000;
  const slot=trafficDraft.find(within);const linked=slot&&media.find(m=>m.file===slot.file);const e=entries.find(within)||(slot?{...slot,file:linked&&previewTime<Date.parse(slot.start)+linked.duration*1000?linked.file:'@missing'}:null);
- const changed=e!==previewEntry;previewEntry=e;
- $('draftTime').value=localInput(new Date(previewTime));$('draftStatus').textContent=clockFmt.format(new Date(previewTime))+' · '+(e?.title||'Mire');previewUpdateHead();
+ const changed=e?.file!==previewEntry?.file||e?.start!==previewEntry?.start;previewEntry=e;
+ if(document.activeElement!==$('draftTime'))$('draftTime').value=localInput(new Date(previewTime));$('draftStatus').textContent=clockFmt.format(new Date(previewTime))+' · '+(e?.title||'Mire');previewUpdateHead();
  const video=e&&!['@guide','@clock','@missing'].includes(e.file);
  const audio=video&&/\.(mp3|wav|flac|ogg)$/.test(e.file);draftVideo.hidden=!video||audio;draftMire.hidden=!!e;draftGraphic.hidden=!e||!!video&&!audio;if(audio){draftGraphic.dataset.kind='audio';draftGraphic.textContent='♪ '+e.title;}
  if(video){
