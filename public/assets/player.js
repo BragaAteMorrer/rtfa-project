@@ -3,6 +3,11 @@ const v=document.getElementById('v'),mire=document.getElementById('mire'),status
 const embedded=new URLSearchParams(location.search).get('embed')==='1';document.body.classList.toggle('embed',embedded);
 let active=null,clock=null,busy=false,lastGood=0,retryAt=0,playing=false,hasSound=false,requestGeneration=0;
 v.muted=true;
+const screenSound=document.getElementById('screenSound');let soundWanted=false;try{soundWanted=localStorage.getItem('rtfa-sound')==='on';}catch{}
+function soundUI(){const label=hasSound?'Couper le son':'Activer le son';sound.textContent=label;screenSound.textContent=label;screenSound.setAttribute('aria-pressed',String(hasSound));sound.setAttribute('aria-pressed',String(hasSound));}
+function rememberSound(value){try{localStorage.setItem('rtfa-sound',value?'on':'off');}catch{}}
+function soundBlocked(){hasSound=false;v.muted=true;guideSound.pause();stopMireSound();activate.hidden=false;soundUI();}
+let guidePending=false,mediaPending=false;
 let mireBrand={},offAir=false,radioRetry=0,toneContext=null,toneOsc=null,toneGain=null;
 const continuity=document.getElementById('continuity'),guideSound=new Audio();guideSound.preload='none';
 let lastTick=null,guideKey='',upcoming=null;
@@ -27,7 +32,7 @@ function renderContinuity(t){
    const src='/api/identity/'+audio;if(guideSound.getAttribute('src')!==src){guideSound.src=src;guideSound.loop=true;}
    guideSound.volume=Math.max(0,Math.min(1,elapsed,(active.end-t)))*Math.max(0,Math.min(1,Number(mireBrand.guideVolume??80)/100));
    if(guideSound.readyState>=1&&Number.isFinite(guideSound.duration)&&guideSound.duration>0){const target=elapsed%guideSound.duration;if(Math.abs(guideSound.currentTime-target)>1.5)try{guideSound.currentTime=target;}catch{}}
-   if(guideSound.paused)guideSound.play().catch(()=>{activate.hidden=false;});
+   if(guideSound.paused&&!guidePending){guidePending=true;guideSound.play().catch(()=>{if(hasSound)soundBlocked();}).finally(()=>{guidePending=false;});}
   }else if(!guideSound.paused)guideSound.pause();
  }
 }
@@ -37,9 +42,9 @@ function selectProgramme(p){
  const changed=!active||active.start!==p.start||active.url!==p.url||active.kind!==p.kind;
  offAir=false;stopMireSound();active=p;updateLogoVisibility();status.textContent=p.title;
  if(!changed)return;
- requestGeneration++;stopContinuity();v.pause();
+ requestGeneration++;retryAt=0;stopContinuity();v.pause();
  if(p.kind==='clock'||p.kind==='guide'){if(v.hasAttribute('src')){v.removeAttribute('src');v.load();}v.hidden=true;mire.hidden=true;renderContinuity(now());}
- else{v.style.opacity=p.fade?'0':'1';v.volume=p.fade?0:1;v.src=p.url;const audio=p.kind==='audio'||/\.(mp3|wav|flac|ogg)$/.test(p.url);v.hidden=audio;mire.hidden=true;const card=document.getElementById('audioCard');card.hidden=!audio;document.getElementById('audioTitle').textContent=p.title;v.load();}
+ else{v.style.opacity=p.fade?'0':'1';v.volume=p.fade?0:1;v.muted=!hasSound;v.src=p.url;const audio=p.kind==='audio'||/\.(mp3|wav|flac|ogg)$/.test(p.url);v.hidden=false;v.classList.toggle('audio-only',audio);mire.hidden=true;const card=document.getElementById('audioCard');card.hidden=!audio;document.getElementById('audioTitle').textContent=p.title;v.load();}
 }
 const mireRadio=new Audio();mireRadio.preload='none';
 mireRadio.addEventListener('error',()=>{radioRetry=Date.now()+15000;});
@@ -62,19 +67,27 @@ function updateMireSound(){
   let url;try{url=new URL(mireBrand.mireRadio);if(url.protocol!=='https:'||url.username||url.password)return;}catch{return;}
   if(mireRadio.getAttribute('src')!==url.href){mireRadio.pause();mireRadio.src=url.href;radioRetry=0;}
   mireRadio.volume=volume;
-  if(mireRadio.paused&&Date.now()>=radioRetry){radioRetry=Date.now()+15000;mireRadio.play().catch(()=>{activate.hidden=false;});}
+  if(mireRadio.paused&&Date.now()>=radioRetry){radioRetry=Date.now()+15000;mireRadio.play().catch(()=>{if(hasSound)soundBlocked();});}
  }else stopMireSound();
 }
 function now(){return clock?clock.time+(performance.now()-clock.at)/1000:Date.now()/1000;}
-function fallback(message,scheduledMire=false){offAir=scheduledMire;active=null;updateLogoVisibility();stopContinuity();v.pause();if(v.hasAttribute('src')){v.removeAttribute('src');v.load();}v.hidden=true;v.style.opacity='1';v.volume=1;mire.hidden=false;status.textContent=message;updateMireSound();}
-function play(){if(playing||!active||!v.paused)return;playing=true;const generation=requestGeneration;v.play().then(()=>{if(generation===requestGeneration)activate.hidden=hasSound;}).catch(()=>{if(generation===requestGeneration){activate.hidden=false;status.textContent='Cliquer pour autoriser la lecture';}}).finally(()=>{playing=false;});}
+function fallback(message,scheduledMire=false){offAir=scheduledMire;if(active)requestGeneration++;active=null;updateLogoVisibility();stopContinuity();v.pause();if(v.hasAttribute('src')){v.removeAttribute('src');v.load();}v.hidden=true;v.style.opacity='1';v.volume=1;mire.hidden=false;status.textContent=message;updateMireSound();}
+function play(){if(playing||!active||!v.paused||Date.now()<retryAt)return;playing=true;const generation=requestGeneration;v.play().then(()=>{if(generation===requestGeneration)activate.hidden=hasSound;}).catch(()=>{if(generation===requestGeneration){if(hasSound)soundBlocked();activate.hidden=false;status.textContent='Toucher pour autoriser la lecture';retryAt=Date.now()+1500;}}).finally(()=>{playing=false;});}
 function sync(){if(!clock)return;const t=now();if(!active&&upcoming&&t>=upcoming.start&&t<upcoming.end){selectProgramme(upcoming);upcoming=null;}if(!active)return;if(t>=active.end){if(upcoming&&t>=upcoming.start&&t<upcoming.end){selectProgramme(upcoming);upcoming=null;}else{fallback('Transition antenne');refresh();return;}}if(active.kind==='clock'||active.kind==='guide'){renderContinuity(t);return;}if(v.readyState<1)return;const elapsed=Math.max(0,t-active.start),target=elapsed+(Number(active.offset)||0);const fade=Math.max(0,Number(active.fade)||0),gain=fade?Math.max(0,Math.min(1,elapsed/fade,(active.end-t)/fade)):1;v.volume=gain;v.style.opacity=String(gain);document.getElementById('audioCard').style.opacity=String(gain);if(Number.isFinite(v.duration)&&target>=v.duration){fallback('Fin du média — mire');retryAt=Date.now()+5000;return;}if(Math.abs(v.currentTime-target)>1.5){try{v.currentTime=target;}catch{}}play();}
-async function refresh(){if(busy)return;busy=true;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);try{const sent=performance.now();const r=await fetch('/api/antenne',{cache:'no-store',signal:controller.signal});if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json();if(!Number.isFinite(data.serverTime))throw Error('Horloge invalide');const received=performance.now();clock={time:data.serverTime+(received-sent)/2000,at:received};lastGood=Date.now();applyBranding(data.branding||{});const p=data.program;upcoming=data.mode==='auto'?data.next:null;if(!p){fallback(data.mode==='mire'?'Mire forcée par la régie':'Hors programmes',true);return;}if(!Number.isFinite(p.start)||!Number.isFinite(p.end)||(!['clock','guide'].includes(p.kind)&&!/^\/media\/[a-zA-Z0-9_-]+\.(webm|mp4|mkv|mp3|wav|flac|ogg)$/.test(p.url)))throw Error('Programme invalide');if(Date.now()<retryAt&&!['clock','guide'].includes(p.kind))return;selectProgramme(p);sync();}catch{if(Date.now()-lastGood>12000)fallback('Antenne indisponible — mire de secours');}finally{clearTimeout(timer);busy=false;}}
-v.addEventListener('loadedmetadata',sync);v.addEventListener('error',()=>{retryAt=Date.now()+5000;fallback('Média indisponible');});v.addEventListener('ended',()=>{retryAt=Date.now()+5000;fallback('Transition antenne');});
-function enable(){hasSound=true;try{const AC=window.AudioContext||window.webkitAudioContext;if(AC&&!toneContext)toneContext=new AC();if(toneContext)toneContext.resume().then(updateMireSound).catch(()=>{});}catch{}v.muted=false;activate.hidden=true;sound.textContent='Couper le son';if(active&&['clock','guide'].includes(active.kind))renderContinuity(now());else if(active)v.play().catch(()=>{activate.hidden=false;});else updateMireSound();}
-activate.onclick=enable;sound.onclick=()=>{if(v.muted)enable();else{hasSound=false;v.muted=true;guideSound.pause();stopMireSound();sound.textContent='Activer le son';}};
+async function refresh(){if(busy)return;busy=true;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);try{const sent=performance.now();const r=await fetch('/api/antenne',{cache:'no-store',signal:controller.signal});if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json();if(!Number.isFinite(data.serverTime))throw Error('Horloge invalide');const received=performance.now();clock={time:data.serverTime+(received-sent)/2000,at:received};lastGood=Date.now();applyBranding(data.branding||{});const p=data.program;upcoming=data.mode==='auto'?data.next:null;if(!p){fallback(data.mode==='mire'?'Mire forcée par la régie':'Hors programmes',true);return;}if(!Number.isFinite(p.start)||!Number.isFinite(p.end)||(!['clock','guide'].includes(p.kind)&&!/^\/media\/[a-zA-Z0-9_-]+\.(webm|mp4|mkv|mp3|wav|flac|ogg)$/.test(p.url)))throw Error('Programme invalide');if(Date.now()<retryAt&&active&&active.start===p.start&&active.url===p.url&&!['clock','guide'].includes(p.kind))return;selectProgramme(p);sync();}catch{if(Date.now()-lastGood>12000)fallback('Antenne indisponible — mire de secours');}finally{clearTimeout(timer);busy=false;}}
+v.addEventListener('loadedmetadata',sync);v.addEventListener('error',()=>{retryAt=Date.now()+5000;fallback('Média indisponible');});v.addEventListener('ended',()=>{if(!active)return;const t=now();if(upcoming&&t>=upcoming.start&&t<upcoming.end){selectProgramme(upcoming);upcoming=null;}else{fallback('Transition antenne');refresh();}});
+function enable(){
+ hasSound=true;soundWanted=true;rememberSound(true);retryAt=0;radioRetry=0;v.muted=false;soundUI();activate.hidden=true;
+ try{const AC=window.AudioContext||window.webkitAudioContext;if(AC&&!toneContext)toneContext=new AC();if(toneContext)toneContext.resume().then(()=>{if(hasSound){updateMireSound();if(active?.kind==='clock')renderContinuity(now());}}).catch(()=>{if(active?.kind==='clock'||(!active&&mireBrand.mireAudio==='tone'))soundBlocked();});}catch{}
+ if(active&&['clock','guide'].includes(active.kind))renderContinuity(now());
+ else if(active){const generation=requestGeneration;v.play().catch(()=>{if(generation===requestGeneration&&hasSound)soundBlocked();});}
+ else updateMireSound();
+}
+function toggleSound(){if(!hasSound){enable();return;}hasSound=false;soundWanted=false;rememberSound(false);v.muted=true;guideSound.pause();stopMireSound();soundUI();activate.hidden=true;}
+activate.onclick=enable;sound.onclick=toggleSound;screenSound.onclick=toggleSound;soundUI();
 document.getElementById('full').onclick=()=>{const screen=document.getElementById('screen');if(document.fullscreenElement)document.exitFullscreen();else if(screen.requestFullscreen)screen.requestFullscreen().catch(()=>{});};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();sync();}});if(embedded)activate.hidden=false;refresh();setInterval(refresh,2000+Math.random()*800);setInterval(sync,100);
+function resumePage(){if(document.hidden)return;if(hasSound&&toneContext&&toneContext.state!=='running')toneContext.resume().then(updateMireSound).catch(()=>{activate.hidden=false;});if(!hasSound&&soundWanted)activate.hidden=false;radioRetry=0;refresh();sync();}
+document.addEventListener('visibilitychange',resumePage);window.addEventListener('pageshow',resumePage);activate.hidden=false;refresh();setInterval(refresh,2000+Math.random()*800);setInterval(sync,100);
 
 function identityUrl(id){return typeof id==='string'&&/^[a-f0-9]{32}\.(png|jpg|webp)$/.test(id)?'/api/identity/'+id:null;}
 function applyBranding(brand){mireBrand=brand;
@@ -104,9 +117,9 @@ let audienceToken=null;
 try{audienceToken=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');}catch{}
 async function heartbeat(){
  if(!audienceToken||document.hidden||new URLSearchParams(location.search).get('monitor')==='1')return;
- const state=Date.now()-lastGood>12000?'error':!active?'mire':v.error?'error':v.readyState<3?'buffering':v.paused?'paused':'playing';
+ const state=Date.now()-lastGood>12000?'error':!active?'mire':['clock','guide'].includes(active.kind)?'playing':v.error?'error':v.readyState<3?'buffering':v.paused?'paused':'playing';
  try{await fetch('/api/audience',{method:'POST',headers:{'Content-Type':'application/json','X-RTFA-Request':'player'},body:JSON.stringify({token:audienceToken,state,source:embedded?'embed':'web'}),cache:'no-store',keepalive:true});}catch{}
 }
 setTimeout(heartbeat,5000);setInterval(heartbeat,30000+Math.random()*5000);
 
-window.addEventListener('pagehide',()=>{stopMireSound();stopContinuity();});
+window.addEventListener('pagehide',()=>{stopMireSound();stopContinuity();v.pause();active=null;upcoming=null;requestGeneration++;});
