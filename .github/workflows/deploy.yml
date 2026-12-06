@@ -39,6 +39,7 @@ jobs:
           find public/assets -name '*.js' -print0 | xargs -0 -n1 node --check
           php tests/schedule.php
           node tests/traffic.cjs
+          node tests/playout.cjs
           node tests/timeline.cjs
           node tests/music.cjs
           php tests/planning.php
