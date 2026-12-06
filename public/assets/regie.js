@@ -39,7 +39,7 @@ function renderEntries(){
     $('entries').append(tr);
   }
   if(!entries.length){const tr=document.createElement('tr');const td=cell(tr,'Aucun programme planifié — la mire reste à l’antenne.');td.colSpan=5;$('entries').append(tr);}
-  trafficViews();
+  trafficViews();if(typeof playoutRender==='function')playoutRender();
 }
 function renderMedia(){
   const selected=$('pick').value;$('pick').replaceChildren();
@@ -58,7 +58,7 @@ async function load({keepDraft=false}={}){
   const data=await api('state');csrf=data.csrf;media=data.media;
   templates=data.templates||[];renderTemplates();if(!keepDraft){resetTimelineHistory();cancelEntryEdit();entries=data.entries;revision=data.revision;setDirty(false);}
   clockDelta=data.serverTime*1000-Date.now();$('limit').textContent='Limite PHP : '+data.uploadLimit;
-  previewLoadBrand(data.branding);showWorkspace();renderAccounts(data);renderMedia();renderEntries();renderOperations(data);renderStudio(data);trafficMedia();catalogueRender(data);identityPreviewLoad(data.branding);musicLoad();studioLoad(data);productionRender(data);
+  previewLoadBrand(data.branding);showWorkspace();renderAccounts(data);renderMedia();renderEntries();renderOperations(data);renderStudio(data);trafficMedia();catalogueRender(data);identityPreviewLoad(data.branding);musicLoad();studioLoad(data);productionRender(data);playoutRender();
 }
 async function run(fn){if(pending)return;pending=true;$('publish').disabled=true;try{await fn();}catch(e){notify(e.message,true);}finally{pending=false;$('publish').disabled=!dirty;}}
 $('loginForm').addEventListener('submit',e=>{e.preventDefault();run(async()=>{const f=e.currentTarget||$('loginForm');await api('login',{method:'POST',body:new FormData(f)});f.reset();await load();notify('Régie ouverte');});});
@@ -74,7 +74,7 @@ $('addEntry').onsubmit=e=>{e.preventDefault();if(pending)return;try{
   if(entries.some(p=>p!==editing&&start<Date.parse(p.start)+p.duration*1000&&end>Date.parse(p.start)))throw Error('Chevauchement : le créneau est déjà occupé');
   if(editing){const i=entries.indexOf(editing);if(i<0)throw Error('Créneau modifié entre-temps');entries[i]=entry;}else entries.push(entry);cancelEntryEdit();setDirty(true);renderEntries();$('start').value=localInput(new Date(Math.ceil(end/1000)*1000));notify('Programme ajouté au brouillon');
 }catch(err){notify(err.message,true);}};
-$('publish').onclick=()=>run(async()=>{if(editing)throw Error('Terminer ou annuler la modification en cours');if(!dirty||!confirm('Publier ce conducteur sur La Première ?'))return;await api('schedule',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({entries,revision})});await load();notify('Conducteur publié');});
+$('publish').onclick=()=>run(async()=>{if(editing)throw Error('Terminer ou annuler la modification en cours');if(!dirty)return;const qc=playoutChecks();if(qc.errors.length)throw Error('Publication bloquée : '+qc.errors[0]);if(!confirm('Publier ce conducteur sur La Première ? '+qc.warnings.length+' avertissement(s).'))return;await api('schedule',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({entries,revision})});await load();notify('Conducteur publié');});
 $('filter').oninput=renderMedia;
 for(const id of ['uploadCategory','editCategory']){for(const [group,list] of Object.entries(mediaGroups)){const g=document.createElement('optgroup');g.label=group;for(const c of list)g.append(new Option(c,c));$(id).append(g);}$(id).value='Autre';}
 $('upload').elements.namedItem('media').onchange=e=>{
