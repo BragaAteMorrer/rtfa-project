@@ -1,0 +1,15 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const ctx=vm.createContext({Date,Number,Math,Error,Set});
+vm.runInContext(fs.readFileSync('public/assets/playout.js','utf8'),ctx);
+const start=Date.parse('2026-12-07T17:00:00Z');
+const e={file:'news.mp4',title:'Journal',start:new Date(start).toISOString(),duration:900};
+const clock={file:'@clock',title:'Horloge',start:new Date(start-15000).toISOString(),duration:15};
+const media=[{file:'news.mp4',duration:900,category:'JT'},{file:'ad.mp4',title:'Spot',duration:30,category:'Publicité'}];
+assert.equal(ctx.playoutValidate([e],media).errors.length,1);
+assert.equal(ctx.playoutValidate([clock,e],media).errors.length,0);
+assert.equal(ctx.playoutRundown([clock,e],start-30000,start+910000)[0].file,'@mire');
+assert.equal(ctx.playoutCompose([clock,e],['ad.mp4'],start+900000,30,media).length,3);
+assert.throws(()=>ctx.playoutCompose([e],['ad.mp4'],start,30,media),/conflit/);
+assert.throws(()=>ctx.playoutCompose([],['ad.mp4'],start,20,media),/Budget/);
+console.log('Playout checks OK');
