@@ -11,3 +11,5 @@
 #audioCard{position:absolute;inset:0;background:radial-gradient(ellipse at center,#344b77,#141b35);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4%;text-align:center;color:#fff;padding:6%}#audioCard h2{font-size:clamp(14px,3vw,40px);margin:0;max-width:90%;overflow-wrap:anywhere}#audioCard small{letter-spacing:.2em;color:#e4c47f}.audioDisc{width:24%;aspect-ratio:1;border-radius:50%;background:repeating-radial-gradient(circle,#111 0 3px,#263142 4px 5px);border:2px solid #e4c47f;display:grid;place-items:center;font-size:clamp(20px,7vw,100px);color:#e4c47f}
 
 #screen.clean-screen #logo,#screen.clean-screen #logoImage{display:none!important}
+
+#screenSound{position:absolute;bottom:12px;right:12px;z-index:5;min-height:44px;background:#111b2be8;color:#fff;border:1px solid #8794a6;font-size:13px;touch-action:manipulation}#activate{max-width:90%;white-space:normal;min-height:44px;touch-action:manipulation}#v.audio-only{opacity:0!important;position:absolute;inset:0;pointer-events:none}
