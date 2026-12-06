@@ -33,3 +33,5 @@ assert.equal(e.filter(x=>x.title==='Missing').reduce((n,x)=>n+x.duration,0),900)
 for(let i=1;i<e.length;i++)assert.ok(ts(e[i-1].start)+e[i-1].duration<=ts(e[i].start),'No overlap');
 assert.throws(()=>compile([slot('Overrun','18:00',20,'show.mp4')],config,media),/trop long/);
 console.log('Traffic compiler regression tests OK');
+
+assert.throws(()=>compile([slot('Full programme','19:45',900,'news.mp4'),slot('Grand Journal','20:00',900,'news.mp4')],config,media),/trop long/);
