@@ -1,1 +1,1 @@
-RTFA v0.10.2.1 — correctifs iOS, production, projets et prévisualisation
+RTFA v0.11.0-alpha — Playout Studio, publicité, conducteur détaillé et contrôle qualité
