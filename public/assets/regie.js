@@ -175,6 +175,7 @@ $('applyTemplate').onclick=()=>run(async()=>{const t=templates.find(t=>t.id===$(
 $('deleteTemplate').onclick=()=>run(async()=>{const t=templates.find(t=>t.id===$('templatePick').value);if(!t||!confirm('Supprimer ce modèle ?'))return;await api('template-delete',{method:'POST',body:new URLSearchParams({id:t.id})});await load({keepDraft:dirty});notify('Modèle supprimé');});
 
 let currentOperator=null;
+function allowed(action){return !!currentOperator&&(currentOperator.rights.includes('*')||currentOperator.rights.includes(action));}
 function renderAccounts(data){
  currentOperator=data.user;
  const rights=currentOperator.rights;
