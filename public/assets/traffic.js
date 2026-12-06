@@ -131,7 +131,9 @@ function trafficCompile(slots,settings,catalog){
  }
  function gap(start,end){const nextNews=sorted.some(s=>isJT(s)&&Date.parse(s.start)/1000===end);if(nextNews)return;const available=Math.max(0,end-start),used=fill(start,Math.min(available,settings.adMax));if(available>used)notes.push(duration(available-used)+' de mire à '+dateFmt.format(new Date((start+used)*1000)));}
  for(let i=0;i<sorted.length;i++){
-  const slot=sorted[i],start=Date.parse(slot.start)/1000,end=start+slot.duration,day=localInput(new Date(start*1000)).slice(0,10),prev=sorted[i-1],next=sorted[i+1];
+  const slot=sorted[i],start=Date.parse(slot.start)/1000,slotEnd=start+slot.duration,day=localInput(new Date(start*1000)).slice(0,10),prev=sorted[i-1],next=sorted[i+1];
+  const nextStart=next?Date.parse(next.start)/1000:Infinity;const end=next&&isJT(next)?Math.min(slotEnd,nextStart-clockReserve):slotEnd;
+  if(end<=start)throw Error('Créneau trop court avant le journal : '+slot.title);
   if(prev&&Date.parse(prev.start)/1000+prev.duration>start)throw Error('Créneaux superposés : '+slot.title);
   if(!prev||dayOf(prev)!==day){
    const lines=sorted.filter(s=>dayOf(s)===day&&s.type!=='closing').map(s=>({title:s.title,time:localInput(new Date(s.start)).slice(11,16)}));
@@ -146,8 +148,8 @@ function trafficCompile(slots,settings,catalog){
   const m=byFile.get(selected)||fallback;if(!m)throw Error('Aucun média pour '+slot.title+' — associer un média sur la timeline ou choisir un remplacement');
   const replacement=!byFile.has(selected);if(replacement)notes.push('Remplacement : '+slot.title);
   const content=Math.floor(m.duration);if(content<1)throw Error('Durée manquante : '+slot.title);
-  if(!replacement&&content>slot.duration)throw Error('Programme trop long : '+slot.title+' (dépassement '+duration(content-slot.duration)+')');
-  let offset=0,cursor=start,remaining=Math.min(content,slot.duration);
+  if(!replacement&&content>end-start)throw Error('Programme trop long : '+slot.title+' — réserver '+clockReserve+' s avant le prochain JT, sans couper le programme.');
+  let offset=0,cursor=start,remaining=Math.min(content,end-start);
   while(remaining>0){
    const len=settings.breakEvery&&!isJT(slot)&&!replacement?Math.min(remaining,settings.breakEvery):remaining;
    add(m,slot.title,cursor,len,offset);cursor+=len;offset+=len;remaining-=len;
@@ -164,8 +166,8 @@ function trafficCompile(slots,settings,catalog){
    const earlier=out.filter(e=>Date.parse(e.start)/1000<end);
    const last=earlier.length?Math.max(...earlier.map(e=>Date.parse(e.start)/1000+e.duration)):end;
    const begin=Math.max(last,Date.parse(parisInstant(dayOf(slot)+'T00:00:00'))/1000);
-   if(begin<end)out.push({file:'@clock',title:'Horloge du journal',start:new Date(begin*1000).toISOString(),duration:end-begin});
-   else notes.push('Pas de temps libre avant '+slot.title);
+   if(end-begin>=clockReserve)out.push({file:'@clock',title:'Horloge du journal',start:new Date(begin*1000).toISOString(),duration:end-begin});
+   else throw Error('Horloge impossible avant '+slot.title+' : libérer le créneau précédent');
  }
  out.sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));
  for(let i=1;i<out.length;i++)if(Date.parse(out[i].start)<Date.parse(out[i-1].start)+out[i-1].duration*1000)throw Error('Générique ou publicité en conflit avec un horaire fixe');
