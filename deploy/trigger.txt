@@ -1,1 +1,1 @@
-RTFA v0.11.0-alpha — Playout Studio, publicité, conducteur détaillé et contrôle qualité
+RTFA v0.11.1-alpha — moniteur commun antenne et brouillon
