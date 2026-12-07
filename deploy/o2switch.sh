@@ -6,10 +6,10 @@ sha=${1:?release SHA required}
 root="$HOME/rtfa-deploy"
 archive="$root/incoming-$sha.tar.gz"
 release="$root/releases/$sha-$(date +%s)-$$"
-mkdir -p "$root/releases" "$root/shared/var" "$root/shared/media" "$root/shared/broadcast"
+mkdir -p "$root/releases" "$root/shared/var" "$root/shared/media" "$root/shared/broadcast" "$root/shared/fonts"
 chmod 711 "$root" "$root/releases" "$root/shared"
 chmod 700 "$root/shared/var"
-chmod 755 "$root/shared/media" "$root/shared/broadcast"
+chmod 755 "$root/shared/media" "$root/shared/broadcast" "$root/shared/fonts"
 exec 9>"$root/deploy.lock"
 flock -n 9 || { echo "Deployment already running"; exit 1; }
 php=/opt/alt/php85/usr/bin/php
@@ -64,6 +64,15 @@ fi
 ln -s "$root/shared/var" "$release/var"
 ln -s "$root/shared/media" "$release/public/media"
 ln -s "$root/shared/broadcast" "$release/public/broadcast"
+ln -s "$root/shared/fonts" "$release/public/fonts"
+cat > "$root/shared/fonts/.htaccess" <<'FONT_RULES'
+Options -Indexes
+<FilesMatch "^(?!eurostile-extended\.woff2$).+">
+    Require all denied
+</FilesMatch>
+AddType font/woff2 .woff2
+FONT_RULES
+chmod 644 "$root/shared/fonts/.htaccess"
 cat > "$root/shared/broadcast/.htaccess" <<'BROADCAST_RULES'
 Options -Indexes
 <FilesMatch "^(?!seg[0-9]{6}\.ts$).+">
