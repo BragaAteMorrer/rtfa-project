@@ -1,0 +1,6 @@
+@font-face{font-family:RTFA Eurostile;src:local("Eurostile Extended Regular"),local("Eurostile Extended"),url("/fonts/eurostile-extended.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap}
+:root{--rtfa-display:"RTFA Eurostile","Eurostile Extended","Eurostile",Arial,sans-serif}
+h1,h2,h3,.brand,.mark,.kicker,.eyebrow,.headright time,#clock,.timelineRuler span,#draftStatus,#channelName,#logo,#dailyGuide,#analogClock p,.playoutMetrics strong,.timelineEditBlock{font-family:var(--rtfa-display)}
+#dailyGuide{font-family:var(--guideFont,var(--rtfa-display))}
+#dailyGuide h1,#dailyGuide>p{font-family:var(--rtfa-display)}
+.timelineRuler span,.headright time,#clock,#draftStatus{font-variant-numeric:tabular-nums}
