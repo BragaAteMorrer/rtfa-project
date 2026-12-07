@@ -88,7 +88,7 @@ function toggleSound(){if(!hasSound){enable();return;}hasSound=false;soundWanted
 activate.onclick=enable;sound.onclick=toggleSound;screenSound.onclick=toggleSound;soundUI();
 document.getElementById('full').onclick=()=>{const screen=document.getElementById('screen');if(document.fullscreenElement)document.exitFullscreen();else if(screen.requestFullscreen)screen.requestFullscreen().catch(()=>{});};
 function resumePage(){if(document.hidden)return;if(hasSound&&toneContext&&toneContext.state!=='running')toneContext.resume().then(updateMireSound).catch(()=>{activate.hidden=false;});if(!hasSound&&soundWanted)activate.hidden=false;radioRetry=0;refresh();sync();}
-document.addEventListener('visibilitychange',resumePage);window.addEventListener('pageshow',resumePage);activate.hidden=draftMode;if(!draftMode){refresh();setInterval(refresh,2000+Math.random()*800);setInterval(sync,100);}
+document.addEventListener('visibilitychange',resumePage);window.addEventListener('pageshow',resumePage);activate.hidden=draftMode?true:false;if(!draftMode){refresh();setInterval(refresh,2000+Math.random()*800);setInterval(sync,100);}
 
 function identityUrl(id){return typeof id==='string'&&/^[a-f0-9]{32}\.(png|jpg|webp)$/.test(id)?'/api/identity/'+id:null;}
 function applyBranding(brand){mireBrand=brand;
@@ -127,11 +127,12 @@ window.addEventListener('pagehide',()=>{stopMireSound();stopContinuity();v.pause
 
 if(draftMode){
  document.body.classList.add('draft-mode');
- let draftBrandKey='';
+ let draftBrandKey='',draftLastMessage=0;
+ setInterval(()=>{if(draftRunning&&performance.now()-draftLastMessage>1200){draftTime=now();draftRunning=false;v.pause();guideSound.pause();stopMireSound();}},500);
  window.addEventListener('message',event=>{
   if(event.origin!==location.origin||event.source!==window.parent||event.data?.type!=='rtfa-draft-render')return;
   const d=event.data;if(!Number.isFinite(d.time))return;
-  draftTime=d.time;draftReceived=performance.now();draftRunning=d.running===true;
+  draftTime=d.time;draftReceived=performance.now();draftLastMessage=draftReceived;draftRunning=d.running===true;
   const brand=d.branding||{},key=JSON.stringify(brand);
   if(key!==draftBrandKey){applyBranding(brand);draftBrandKey=key;}
   const p=d.program;
