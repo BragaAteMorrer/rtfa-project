@@ -35,3 +35,14 @@ assert.throws(()=>compile([slot('Overrun','18:00',20,'show.mp4')],config,media),
 console.log('Traffic compiler regression tests OK');
 
 assert.throws(()=>compile([slot('Full programme','19:45',900,'news.mp4'),slot('Grand Journal','20:00',900,'news.mp4')],config,media),/trop long/);
+
+const jIn={file:'in.mp4',title:'Jingle entrée',category:'Jingle',duration:5},jOut={file:'out.mp4',title:'Jingle sortie',category:'Jingle',duration:5};
+const spot={file:'ad2.mp4',title:'Spot 2',category:'Publicité',duration:20};
+const withJingles=compile(slots,{...config,adIntro:jIn.file,adOutro:jOut.file},[...media,jIn,jOut,spot]);
+assert.ok(withJingles.screens>0);
+for(let i=0;i<withJingles.entries.length;i++){const a=withJingles.entries[i];if(a.file===jIn.file){let j=i+1;while(['ad.mp4','ad2.mp4'].includes(withJingles.entries[j]?.file))j++;assert.ok(j>i+1);assert.equal(withJingles.entries[j].file,jOut.file);}}
+assert.equal(withJingles.entries.filter(x=>x.file==='show.mp4').reduce((n,x)=>n+x.duration,0),1440);
+assert.throws(()=>compile(slots,{...config,adIntro:'unknown.mp4'},media),/Jingle/);
+const noAds=compile([slot('Magazine','18:00',1440,'show.mp4')],{...config,opening:'',closing:'',adMax:0},media);
+assert.equal(noAds.entries.filter(x=>x.file==='show.mp4').length,1);
+console.log('Automatic advertising tests OK');
