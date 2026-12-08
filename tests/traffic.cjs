@@ -46,3 +46,9 @@ assert.throws(()=>compile(slots,{...config,adIntro:'unknown.mp4'},media),/Jingle
 const noAds=compile([slot('Magazine','18:00',1440,'show.mp4')],{...config,opening:'',closing:'',adMax:0},media);
 assert.equal(noAds.entries.filter(x=>x.file==='show.mp4').length,1);
 console.log('Automatic advertising tests OK');
+
+const markedMedia=media.map(m=>m.file==='show.mp4'?{...m,markers:[420,1100]}:m);
+const markedResult=compile(slots,config,markedMedia).entries.filter(e=>e.file==='show.mp4');
+assert.equal(markedResult[0].duration,420);
+assert.equal(markedResult.reduce((n,e)=>n+e.duration,0),1440);
+assert.ok(markedResult.slice(1).every(e=>[420,1100].includes(e.offset)));
