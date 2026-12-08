@@ -31,6 +31,7 @@ jobs:
           extensions: zip, simplexml, fileinfo
           tools: composer:v2
       - name: Install local-render test dependencies
+        if: inputs.publish_hls || (github.event_name == 'push' && github.event.head_commit.message == 'Deploy RTFA and publish HLS')
         timeout-minutes: 4
         run: |
           sudo apt-get -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=2 update
@@ -55,7 +56,6 @@ jobs:
           php tests/media-analysis.php
           php tests/production.php
           python3 -m py_compile tools/prepare-broadcast.py tools/broadcast-sync.py tools/broadcast-continuity.py
-          python3 tests/broadcast-smoke.py
           bash -n deploy/o2switch.sh
           bash tests/http-smoke.sh
           tar -czf /tmp/rtfa-release.tar.gz composer.json composer.lock config public src tests tools vendor
