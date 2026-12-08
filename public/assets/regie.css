@@ -33,3 +33,5 @@
 .adGroup{padding:12px;margin:8px 0;border:1px solid #78613c;border-left:4px solid #d6b66e;border-radius:4px;background:#1e242e}.adGroup ol{margin:8px 0;padding-left:22px}.adGroup button{margin:4px 6px 0 0}#adTargetStatus{color:#e4c47f;font-weight:600}
 
 .timelineEditBlock.blueGap{background:#0000cb;border-color:#7474ff;color:white}
+
+#identityAnalog{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:5}#brandingForm fieldset{border:1px solid var(--line);padding:10px}#brandingForm fieldset label{display:flex;align-items:center;gap:8px}
