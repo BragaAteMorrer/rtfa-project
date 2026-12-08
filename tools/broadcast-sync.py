@@ -44,7 +44,7 @@ def main():
             t=dt.datetime.fromisoformat(e["start"].replace("Z","+00:00")).timestamp()
             if t+float(e["duration"])<=start.timestamp() or t>=end:continue
             f=e["file"]
-            if f in ("@guide","@clock"):continue
+            if f in ("@guide","@clock","@blue"):continue
             if not re.fullmatch(r"[a-zA-Z0-9_-]+\.(mp4|webm|mkv|mp3|wav|flac|ogg)",f):raise ValueError("Invalid media filename")
             needed.add(f)
         for f in sorted(needed):
