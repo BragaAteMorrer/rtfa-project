@@ -7,13 +7,14 @@ function trafficEpisodePlan(slots,episodes,library,catalogueRows,published,setti
  const isNews=s=>/\b(jt|journal)\b/i.test(s.title)||s.category==='Information';
  const fit=(m,s,i)=>{const end=Date.parse(s.start)+s.duration*1000,next=ordered[i+1];const limit=next&&isNews(next)?Math.min(end,Date.parse(next.start)-(settings.clock??15)*1000):end;return Math.floor(Number(m.duration))>=1&&Math.floor(Number(m.duration))*1000<=limit-Date.parse(s.start);};
  const rerunUsed=new Set();
+ const observed=(settings.observed||[]).filter(x=>x.file&&Number.isFinite(x.lastSeen)).map(x=>({file:x.file,start:new Date(x.lastSeen*1000).toISOString(),duration:0}));
  for(const [i,s] of ordered.entries()){
   if(s.file||s.type==='opening'||s.type==='closing')continue;
   const rerun=s.category==='Rediffusion'||s.catalogId==='TV-0217';
   if(rerun&&!settings.reruns)continue;
   if(rerun){
    const t=Date.parse(s.start), candidates=valid.filter(e=>!rerunUsed.has(e.file)&&fit(byFile.get(e.file),s,i));
-   const previous=[...published,...ordered.filter(x=>x.file),...chosen.map(x=>({...x.slot,file:x.file}))].filter(x=>Date.parse(x.start)+x.duration*1000<=t).sort((a,b)=>Date.parse(b.start)-Date.parse(a.start));
+   const previous=[...published,...observed,...ordered.filter(x=>x.file),...chosen.map(x=>({...x.slot,file:x.file}))].filter(x=>Date.parse(x.start)+x.duration*1000<=t).sort((a,b)=>Date.parse(b.start)-Date.parse(a.start));
    const e=previous.map(x=>candidates.find(e=>e.file===x.file)).find(Boolean);
    if(e){chosen.push({slot:s,file:e.file,episode:e,rerun:true});rerunUsed.add(e.file);}else missing.push({slot:s,reason:'Aucun épisode antérieur compatible'});
    continue;
@@ -31,7 +32,7 @@ function trafficEpisodePlan(slots,episodes,library,catalogueRows,published,setti
 $('trafficEpisodes').onclick=async()=>{
  if(!timelineCanEdit())return notify('Modification indisponible',true);
  try{await airlogLoad();}catch(e){return notify('Journal indisponible : '+e.message,true);}
- const observed=airlogRows.filter(r=>r.file).map(r=>({file:r.file}));
+ const observed=airlogRows.filter(r=>r.file).map(r=>({file:r.file,lastSeen:r.lastSeen}));
  const plan=trafficEpisodePlan(trafficDraft,productionItems,media,catalogue,entries,{clock:studioSettings().clock,reruns:$('trafficReruns').checked,observed});
  const root=$('trafficEpisodeReport');root.replaceChildren();
  const summary=document.createElement('p');summary.textContent=plan.chosen.length+' associations proposées · '+plan.missing.length+' créneaux à résoudre';root.append(summary);
