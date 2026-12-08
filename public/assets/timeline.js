@@ -88,6 +88,7 @@ function renderInteractiveTimeline(){
     b.onpointerup=()=>{b.onpointermove=null;b.onpointerup=null;b.onpointercancel=null;if(!moved)return;b.onclick=null;try{if(target<begin||target>=end||(!edge&&target+e.duration*1000>end))throw Error('Modification hors journée');timelineCommit(edge?timelineTrim(entries,entries.indexOf(e),edge,target,media):(timelineRippleMode?timelineRipple:timelineMove)(entries,entries.indexOf(e),target));}catch(err){notify(err.message,true);renderInteractiveTimeline();}};
     b.onpointercancel=()=>{b.onpointermove=null;b.onpointerup=null;b.onpointercancel=null;renderInteractiveTimeline();};
    };
+   if(typeof timelineMediaDecorate==='function')timelineMediaDecorate(b,e,media.find(m=>m.file===e.file),Math.max(first,start),Math.min(last,start+e.duration*1000));
    if(!simulated&&!timelineLocked(e)){for(const edge of ['left','right']){const handle=document.createElement('span');handle.className='trimHandle '+edge;handle.dataset.edge=edge;handle.title='Ajuster '+(edge==='left'?'le début':'la fin');b.append(handle);}}if(e===timelineSelection)b.classList.add('selected');track.append(b);
   }canvas.append(track);
  }
