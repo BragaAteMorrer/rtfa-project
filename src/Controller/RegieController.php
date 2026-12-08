@@ -45,7 +45,7 @@ final class RegieController
     private const ROLES=['director','programmer','operator','editor','journalist','technician','observer'];
     private const RIGHTS=[
         'director'=>['*'],
-        'programmer'=>['schedule','history','template-save','template-delete','traffic-import','catalogue-save','catalogue-import','catalogue-delete','planning-save','planning-delete','profile-save','production-save','production-delete'],
+        'programmer'=>['weekly-grid','schedule','history','template-save','template-delete','traffic-import','catalogue-save','catalogue-import','catalogue-delete','planning-save','planning-delete','profile-save','production-save','production-delete'],
         'operator'=>['take','mode'],
         'editor'=>['news-save','production-save','production-delete'],
         'journalist'=>['news-save','production-save'],
@@ -209,6 +209,13 @@ final class RegieController
                 }
                 $this->store($var.'/production.json',$production);$record('PRODUCTION',$action.' / '.$id);
                 return $this->response(['ok'=>true,'id'=>$id,'production'=>array_values($production),'productionRevision'=>hash('sha256',json_encode($production,JSON_THROW_ON_ERROR))]);
+            }
+            if($action==='weekly-grid'){
+                $body=json_decode($request->getContent(),true,512,JSON_THROW_ON_ERROR);
+                $days=filter_var($body['days']??null,FILTER_VALIDATE_INT);
+                if($days===false||!is_string($body['from']??null))throw new \InvalidArgumentException('Période invalide');
+                $template=json_decode(file_get_contents($root.'/config/weekly-grid.json'),true,512,JSON_THROW_ON_ERROR);
+                return $this->response(['slots'=>\App\Service\WeeklyGrid::slots($template,$body['from'],$days)]);
             }
             if(in_array($action,['planning-save','planning-delete','profile-save'],true)){
                 $body=json_decode($request->getContent(),true,512,JSON_THROW_ON_ERROR);
