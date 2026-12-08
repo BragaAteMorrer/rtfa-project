@@ -22,7 +22,7 @@ try{
   $start=strtotime($e['start']);$end=$start+$e['duration'];
   if($last!==null&&$start<$last)$issues[]=['type'=>'overlap','title'=>$e['title'],'start'=>$e['start']];
   $last=$end;
-  if(in_array($e['file'],['@clock','@guide'],true))continue;
+  if(in_array($e['file'],['@clock','@guide','@blue'],true))continue;
   if(!isset($files[$e['file']]))$issues[]=['type'=>'missing','title'=>$e['title'],'file'=>$e['file']];
   elseif(!is_numeric($files[$e['file']]['duration'])||$files[$e['file']]['duration']<($e['offset']??0)+$e['duration'])$issues[]=['type'=>'duration','title'=>$e['title'],'file'=>$e['file']];
  }
