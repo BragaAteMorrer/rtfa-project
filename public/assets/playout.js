@@ -1,6 +1,6 @@
 'use strict';
 const playoutAdCategories=['Publicité','Autopromotion','Sponsoring','Jingle','Bande-annonce','Interlude'];
-let playoutAds=[];
+let playoutAds=[],playoutAdTarget=null;
 function playoutKind(e,library){
  if(e.file==='@clock')return 'Horloge';
  if(e.file==='@guide')return 'Présentation';
@@ -63,6 +63,16 @@ function playoutCompose(list,items,start,budget,library){
  if(list.length+added.length>5000)throw Error('Conducteur trop volumineux');
  return [...list,...added];
 }
+function playoutReplaceAds(list,target,items,library){
+ const group=playoutAdGroups(list,library).find(g=>g.start===target.start&&g.end===target.end&&JSON.stringify(g.items)===target.signature);
+ if(!group)throw Error('Écran modifié depuis son ouverture : recharger le composeur');
+ const budget=(group.end-group.start)/1000;
+ const next=playoutCompose(list.filter(e=>!group.items.includes(e)),items,group.start,budget,library);
+ return next;
+}
+function playoutAdSequence(items,intro,outro){
+ return [...(intro?[intro]:[]),...items,...(outro?[outro]:[])];
+}
 function playoutInspect(e){
  const root=$('playoutInspector');root.replaceChildren();
  if(!e){root.textContent='Sélectionner un bloc du conducteur.';return;}
@@ -84,6 +94,7 @@ function playoutRender(){
  const metrics=$('playoutMetrics');metrics.replaceChildren();
  for(const kind of ['Programme','Journal','Publicité','Générique','Horloge','Présentation','Mire']){const card=document.createElement('div'),label=document.createElement('small'),value=document.createElement('strong');label.textContent=kind;value.textContent=duration(totals[kind]||0);card.append(label,value);metrics.append(card);}
  const pick=$('adPick'),old=pick.value;pick.replaceChildren(new Option('Choisir un spot',''));for(const m of media.filter(m=>playoutAdCategories.includes(m.category)&&m.duration>=1))pick.add(new Option(m.title+' · '+duration(m.duration),m.file));pick.value=old;
+ for(const id of ['adIntro','adOutro']){const el=$(id),previous=el.value;el.replaceChildren(new Option('Aucun',''));for(const m of media.filter(m=>m.category==='Jingle'&&m.duration>=1))el.add(new Option(m.title+' · '+duration(m.duration),m.file));el.value=previous;}
  playoutInspect(timelineSelection);playoutChecks();playoutAdRender();playoutAdGroupsRender();
 }
 function playoutChecks(){
@@ -101,24 +112,30 @@ function playoutAdGroupsRender(){
   const h=document.createElement('strong');h.textContent='Écran '+String(i+1).padStart(2,'0')+' · '+clockFmt.format(new Date(g.start))+' → '+clockFmt.format(new Date(g.end))+' · '+duration((g.end-g.start)/1000);
   box.append(h);const ol=document.createElement('ol');
   for(const e of g.items){const li=document.createElement('li');li.textContent=e.title+' · '+duration(e.duration);ol.append(li);}
-  box.append(ol,button('Visionner',()=>{previewSeek(g.start);$('draftPlay').click();}),button('Charger dans le composeur',()=>{playoutAds=g.items.map(e=>e.file);$('adStart').value=localInput(new Date(g.start));$('adBudget').value=(g.end-g.start)/1000;playoutAdRender();notify('Écran copié dans le composeur. Le conducteur reste inchangé.');}));
+  box.append(ol,button('Visionner',()=>{previewSeek(g.start);$('draftPlay').click();}),button('Charger dans le composeur',()=>{playoutAdTarget={start:g.start,end:g.end,signature:JSON.stringify(g.items)};playoutAds=g.items.map(e=>e.file);$('adIntro').value='';$('adOutro').value='';$('adStart').value=localInput(new Date(g.start));$('adBudget').value=(g.end-g.start)/1000;playoutAdRender();notify('Écran chargé pour remplacement. Le conducteur reste inchangé.');}));
   root.append(box);
  }
  if(!groups.length)root.textContent='Aucun écran publicitaire dans cette journée.';
 }
 function playoutAdRender(){
  const root=$('adItems'),strip=$('adStrip');root.replaceChildren();strip.replaceChildren();let total=0;
+ const intro=$('adIntro').value,outro=$('adOutro').value;
+ function graphic(file,label){const m=media.find(m=>m.file===file);if(!m)return;const len=Math.floor(m.duration);total+=len;const block=document.createElement('span');block.style.flex=String(Math.max(1,len));block.textContent=label||m.title;block.title=m.title+' · '+duration(len);strip.append(block);}
+ if(intro)graphic(intro,'Entrée');
  for(const [i,file] of playoutAds.entries()){const m=media.find(m=>m.file===file),len=Math.floor(m?.duration||0);total+=len;const li=document.createElement('li');li.textContent=(m?.title||file)+' · '+duration(len)+' ';
  for(const [label,fn] of [['↑',()=>{if(i>0)[playoutAds[i-1],playoutAds[i]]=[playoutAds[i],playoutAds[i-1]];}],['↓',()=>{if(i+1<playoutAds.length)[playoutAds[i+1],playoutAds[i]]=[playoutAds[i],playoutAds[i+1]];}],['Retirer',()=>playoutAds.splice(i,1)]])li.append(button(label,()=>{fn();playoutAdRender();}));root.append(li);
  const block=document.createElement('span');block.style.flex=String(Math.max(1,len));block.textContent=m?.title||file;block.title=block.textContent+' · '+duration(len);strip.append(block);}
+ if(outro)graphic(outro,'Sortie');
+ $('adApply').textContent=playoutAdTarget?'Remplacer l’écran sélectionné':'Insérer l’écran dans le brouillon';$('adStart').disabled=!!playoutAdTarget;$('adBudget').disabled=!!playoutAdTarget;$('adTargetStatus').textContent=playoutAdTarget?'Remplacement à horaire fixe · '+clockFmt.format(new Date(playoutAdTarget.start))+' — '+clockFmt.format(new Date(playoutAdTarget.end)):'Nouvel écran';
  $('adReport').textContent=duration(total)+' / '+duration(Number($('adBudget').value)||0)+' · '+playoutAds.length+' éléments';
 }
 if(typeof document!=='undefined'){
  $('playoutDay').onchange=playoutRender;$('playoutCheck').onclick=playoutChecks;
  $('adStart').value=localInput(new Date());$('adBudget').oninput=playoutAdRender;
  $('adAdd').onclick=()=>{if($('adPick').value&&playoutAds.length<600){playoutAds.push($('adPick').value);playoutAdRender();}};
- $('adClear').onclick=()=>{playoutAds=[];playoutAdRender();};
- $('adAuto').onclick=()=>{let remaining=Number($('adBudget').value);if(!Number.isInteger(remaining)||remaining<1||remaining>600)return notify('Budget invalide',true);playoutAds=[];const pool=media.filter(m=>playoutAdCategories.includes(m.category)&&m.duration>=1);while(remaining>=1){const fit=pool.filter(m=>Math.floor(m.duration)<=remaining&&!playoutAds.includes(m.file));if(!fit.length)break;const m=fit[Math.floor(Math.random()*fit.length)];playoutAds.push(m.file);remaining-=Math.floor(m.duration);}playoutAdRender();};
- $('adApply').onclick=()=>{try{if(!timelineCanEdit())throw Error('Modification indisponible');timelineCommit(playoutCompose(entries,playoutAds,Date.parse(parisInstant($('adStart').value)),Number($('adBudget').value),media));notify('Écran ajouté au brouillon');}catch(e){notify(e.message,true);}};
+ $('adClear').onclick=()=>{playoutAds=[];playoutAdTarget=null;$('adIntro').value='';$('adOutro').value='';playoutAdRender();};
+ $('adIntro').onchange=playoutAdRender;$('adOutro').onchange=playoutAdRender;
+ $('adAuto').onclick=()=>{let remaining=Number($('adBudget').value)-[$('adIntro').value,$('adOutro').value].reduce((n,f)=>n+Math.floor(media.find(m=>m.file===f)?.duration||0),0);if(!Number.isInteger(remaining)||remaining<1||remaining>600)return notify('Budget invalide',true);playoutAds=[];const pool=media.filter(m=>playoutAdCategories.includes(m.category)&&m.duration>=1&&![$('adIntro').value,$('adOutro').value].includes(m.file));while(remaining>=1){const fit=pool.filter(m=>Math.floor(m.duration)<=remaining&&!playoutAds.includes(m.file));if(!fit.length)break;const m=fit[Math.floor(Math.random()*fit.length)];playoutAds.push(m.file);remaining-=Math.floor(m.duration);}playoutAdRender();};
+ $('adApply').onclick=()=>{try{if(!timelineCanEdit())throw Error('Modification indisponible');const sequence=playoutAdSequence(playoutAds,$('adIntro').value,$('adOutro').value);const target=playoutAdTarget;const next=target?playoutReplaceAds(entries,target,sequence,media):playoutCompose(entries,sequence,Date.parse(parisInstant($('adStart').value)),Number($('adBudget').value),media);if(target&&!confirm('Remplacer cet écran sans déplacer les programmes suivants ?'))return;playoutAdTarget=null;timelineCommit(next);notify(target?'Écran remplacé — horaires suivants conservés':'Écran ajouté au brouillon');}catch(e){notify(e.message,true);}};
  $('playoutExport').onclick=()=>{const quote=v=>'"'+String(v??'').replace(/^[=+\-@\t\r]/,"'$&").replace(/"/g,'""')+'"';const lines=[['Début','Fin','Type','Titre','Durée (s)','Source','Offset','Fondu'],...entries.map(e=>[e.start,new Date(Date.parse(e.start)+e.duration*1000).toISOString(),playoutKind(e,media),e.title,e.duration,e.file,e.offset||0,e.fade||0])];const url=URL.createObjectURL(new Blob(['\uFEFF'+lines.map(r=>r.map(quote).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='RTFA-conducteur.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 }
