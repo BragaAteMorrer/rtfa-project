@@ -1,1 +1,1 @@
-RTFA v0.11.5-alpha — rapports FFprobe et marqueurs publicitaires
+RTFA v0.11.5.1 — contrôle audiovisuel, formes d'onde et mesures sonores
