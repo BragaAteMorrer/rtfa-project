@@ -1,1 +1,1 @@
-RTFA — écrans bleus publicitaires à répartition uniforme
+RTFA v0.11.4 — identité analogique web et HLS
