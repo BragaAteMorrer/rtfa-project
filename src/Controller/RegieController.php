@@ -45,7 +45,7 @@ final class RegieController
     private const ROLES=['director','programmer','operator','editor','journalist','technician','observer'];
     private const RIGHTS=[
         'director'=>['*'],
-        'programmer'=>['media-markers','weekly-grid','schedule','history','template-save','template-delete','traffic-import','catalogue-save','catalogue-import','catalogue-delete','planning-save','planning-delete','profile-save','production-save','production-delete','production-import'],
+        'programmer'=>['advertising-save','media-markers','weekly-grid','schedule','history','template-save','template-delete','traffic-import','catalogue-save','catalogue-import','catalogue-delete','planning-save','planning-delete','profile-save','production-save','production-delete','production-import'],
         'operator'=>['take','mode'],
         'editor'=>['news-save','production-save','production-delete','production-import'],
         'journalist'=>['news-save','production-save','production-import'],
@@ -168,7 +168,7 @@ final class RegieController
                 foreach(glob($media.'/*.{webm,mp4,mkv,mp3,wav,flac,ogg}',GLOB_BRACE)?:[] as $path){
                     $name=basename($path);
                     if(!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4|mkv|mp3|wav|flac|ogg)$/D',$name)||!is_file($path))continue;
-                    $files[]=['file'=>$name,'title'=>$library[$name]['title']??$name,'category'=>$library[$name]['category']??'Autre','duration'=>$library[$name]['duration']??null,'bytes'=>filesize($path),'probe'=>$library[$name]['probe']??null,'markers'=>$library[$name]['markers']??[]];
+                    $files[]=['file'=>$name,'title'=>$library[$name]['title']??$name,'category'=>$library[$name]['category']??'Autre','duration'=>$library[$name]['duration']??null,'bytes'=>filesize($path),'probe'=>$library[$name]['probe']??null,'markers'=>$library[$name]['markers']??[],'campaign'=>$library[$name]['advertising']['campaign']??'','adWeight'=>$library[$name]['advertising']['adWeight']??1,'adEnabled'=>$library[$name]['advertising']['enabled']??true];
                 }
                 return $this->response(['csrf'=>$csrf,'revision'=>$revision,'entries'=>$entries,'media'=>$files,'serverTime'=>microtime(true),'uploadLimit'=>ini_get('upload_max_filesize'),'mode'=>$mode,'history'=>array_map(fn($h)=>['id'=>$h['id'],'at'=>$h['at'],'count'=>count($h['entries'])],$history),'storageBytes'=>array_sum(array_column($files,'bytes')),'branding'=>$branding,'news'=>in_array($role,['director','editor','journalist'],true)?$news:[],'audit'=>$role==='director'?$audit:[],'templates'=>array_values($templates),'production'=>array_values($production),'productionRevision'=>hash('sha256',json_encode($production,JSON_THROW_ON_ERROR)),'projects'=>in_array('schedule',$rights,true)||in_array('*',$rights,true)?array_values($projects):[],'planningRevision'=>hash('sha256',json_encode($projects,JSON_THROW_ON_ERROR)),'trafficProfile'=>$profile,'catalogue'=>array_values($catalogue),'catalogueRevision'=>hash('sha256',json_encode($catalogue,JSON_THROW_ON_ERROR)),'user'=>['username'=>$user['username'],'name'=>$user['name'],'role'=>$role,'rights'=>$rights],'accounts'=>$role==='director'?array_values(array_map(fn($u)=>array_intersect_key($u,array_flip(['username','name','role','enabled'])),$accounts)):[]]);
             }
@@ -177,6 +177,17 @@ final class RegieController
                 array_unshift($audit,['at'=>gmdate('c'),'event'=>$event,'detail'=>$detail,'actor'=>$user['username']?:'root']);
                 $this->store($var.'/audit.json',array_slice($audit,0,500));
             };
+            if($action==='advertising-save'){
+                $body=json_decode($request->getContent(),true,512,JSON_THROW_ON_ERROR);
+                if(!is_array($body))throw new \InvalidArgumentException('Campagne invalide');
+                $name=$body['file']??null;
+                if(!is_string($name)||!isset($library[$name])||!is_file($media.'/'.$name)||!in_array($library[$name]['category']??'',\App\Service\Advertising::CATEGORIES,true))throw new \InvalidArgumentException('Spot inconnu');
+                $item=\App\Service\Advertising::validate($body);
+                $library[$name]['advertising']=$item;
+                $this->store($var.'/library.json',$library);
+                $record('PUBLICITÉ',$name);
+                return $this->response(['ok'=>true,'advertising'=>$item]);
+            }
             if(in_array($action,['catalogue-save','catalogue-import','catalogue-delete'],true)){
                 $body=json_decode($request->getContent(),true,512,JSON_THROW_ON_ERROR);
                 if(!is_array($body)||($body['revision']??null)!==hash('sha256',json_encode($catalogue,JSON_THROW_ON_ERROR)))return $this->response(['error'=>'Catalogue modifié : actualiser avant de sauvegarder'],409);
