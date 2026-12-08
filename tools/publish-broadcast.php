@@ -31,6 +31,14 @@ try{
     // Stage future windows without replacing the currently playable window.
     $activePath=$var.'/broadcast-index.json';
     $active=is_file($activePath)?json_decode(file_get_contents($activePath),true,512,JSON_THROW_ON_ERROR):null;
+    $nextPath=$var.'/broadcast-next.json';
+    if(is_file($nextPath)){
+        $queued=json_decode(file_get_contents($nextPath),true,512,JSON_THROW_ON_ERROR);
+        if(($queued['scheduleHash']??null)===$hash&&($queued['start']??0)>($active['start']??0)&&time()>=($queued['start']??0)+array_sum(array_slice($queued['durations']??[],0,3))){
+            if(!rename($nextPath,$activePath))throw new RuntimeException('Cannot promote staged window');
+            $active=$queued;
+        }
+    }
     $destination=$activePath;
     if(is_array($active)&&($active['scheduleHash']??null)===$hash&&($active['start']??0)<$start&&($active['start']??0)+array_sum($active['durations']??[])>time()){
         $destination=$var.'/broadcast-next.json';
