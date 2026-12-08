@@ -27,3 +27,9 @@ assert.equal(ctx.timelineDelete(list,0).length,2);
 assert.equal(list.length,3);
 assert.throws(()=>ctx.timelineDelete(list,1),/protégé/);
 assert.throws(()=>ctx.timelineDelete(list,2),/protégé/);
+
+const ad={file:'ad.mp4',title:'Spot',start:at(70),duration:20};
+const rip=ctx.timelineRipple([a,ad,clock,b],0,t+10000);
+assert.equal(rip[0].start,at(10));assert.equal(rip[1].start,at(80));assert.equal(rip[2].start,at(110));
+assert.throws(()=>ctx.timelineRipple([a,ad,clock,b],0,t+30000),/impératif/);
+assert.throws(()=>ctx.timelineRipple(list,1,t+1000),/protégé/);
