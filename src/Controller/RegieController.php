@@ -45,11 +45,11 @@ final class RegieController
     private const ROLES=['director','programmer','operator','editor','journalist','technician','observer'];
     private const RIGHTS=[
         'director'=>['*'],
-        'programmer'=>['weekly-grid','schedule','history','template-save','template-delete','traffic-import','catalogue-save','catalogue-import','catalogue-delete','planning-save','planning-delete','profile-save','production-save','production-delete'],
+        'programmer'=>['media-markers','weekly-grid','schedule','history','template-save','template-delete','traffic-import','catalogue-save','catalogue-import','catalogue-delete','planning-save','planning-delete','profile-save','production-save','production-delete'],
         'operator'=>['take','mode'],
         'editor'=>['news-save','production-save','production-delete'],
         'journalist'=>['news-save','production-save'],
-        'technician'=>['upload','metadata','delete','upload-begin','upload-chunk','upload-status','upload-finish','upload-cancel','branding'],
+        'technician'=>['media-probe','media-markers','upload','metadata','delete','upload-begin','upload-chunk','upload-status','upload-finish','upload-cancel','branding'],
         'observer'=>[],
     ];
     private function identity(string $var,string $username): ?array
@@ -163,7 +163,7 @@ final class RegieController
                 foreach(glob($media.'/*.{webm,mp4,mkv,mp3,wav,flac,ogg}',GLOB_BRACE)?:[] as $path){
                     $name=basename($path);
                     if(!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4|mkv|mp3|wav|flac|ogg)$/D',$name)||!is_file($path))continue;
-                    $files[]=['file'=>$name,'title'=>$library[$name]['title']??$name,'category'=>$library[$name]['category']??'Autre','duration'=>$library[$name]['duration']??null,'bytes'=>filesize($path)];
+                    $files[]=['file'=>$name,'title'=>$library[$name]['title']??$name,'category'=>$library[$name]['category']??'Autre','duration'=>$library[$name]['duration']??null,'bytes'=>filesize($path),'probe'=>$library[$name]['probe']??null,'markers'=>$library[$name]['markers']??[]];
                 }
                 return $this->response(['csrf'=>$csrf,'revision'=>$revision,'entries'=>$entries,'media'=>$files,'serverTime'=>microtime(true),'uploadLimit'=>ini_get('upload_max_filesize'),'mode'=>$mode,'history'=>array_map(fn($h)=>['id'=>$h['id'],'at'=>$h['at'],'count'=>count($h['entries'])],$history),'storageBytes'=>array_sum(array_column($files,'bytes')),'branding'=>$branding,'news'=>in_array($role,['director','editor','journalist'],true)?$news:[],'audit'=>$role==='director'?$audit:[],'templates'=>array_values($templates),'production'=>array_values($production),'productionRevision'=>hash('sha256',json_encode($production,JSON_THROW_ON_ERROR)),'projects'=>in_array('schedule',$rights,true)||in_array('*',$rights,true)?array_values($projects):[],'planningRevision'=>hash('sha256',json_encode($projects,JSON_THROW_ON_ERROR)),'trafficProfile'=>$profile,'catalogue'=>array_values($catalogue),'catalogueRevision'=>hash('sha256',json_encode($catalogue,JSON_THROW_ON_ERROR)),'user'=>['username'=>$user['username'],'name'=>$user['name'],'role'=>$role,'rights'=>$rights],'accounts'=>$role==='director'?array_values(array_map(fn($u)=>array_intersect_key($u,array_flip(['username','name','role','enabled'])),$accounts)):[]]);
             }
@@ -528,6 +528,25 @@ final class RegieController
                 unset($library[$name]);$this->store($var.'/library.json',$library);
                 return $this->response(['ok'=>true]);
             }
+            if($action==='media-probe'||$action==='media-markers'){
+                $body=json_decode($request->getContent(),true,512,JSON_THROW_ON_ERROR);
+                if($action==='media-markers'){
+                    $name=$body['file']??'';
+                    if(!is_string($name)||!isset($library[$name])||!is_file($media.'/'.$name))throw new \InvalidArgumentException('Média inconnu');
+                    $library[$name]['markers']=\App\Service\MediaAnalysis::markers($body['markers']??[],(float)$library[$name]['duration']);
+                }else{
+                    $rows=$body['media']??null;
+                    if(!is_array($rows)||!array_is_list($rows)||count($rows)>5000)throw new \InvalidArgumentException('Rapport invalide');
+                    $count=0;$skipped=0;
+                    foreach($rows as $row){
+                        $name=$row['file']??'';
+                        if(!is_string($name)||!isset($library[$name])||!is_file($media.'/'.$name)){$skipped++;continue;}
+                        $library[$name]['probe']=\App\Service\MediaAnalysis::probe($row,filesize($media.'/'.$name));$count++;
+                    }
+                }
+                $this->store($var.'/library.json',$library);$record('ANALYSE MÉDIA',$action);
+                return $this->response(['ok'=>true,'count'=>$count??1,'skipped'=>$skipped??0]);
+            }
             if($action==='upload'||$action==='metadata'){
                 $title=trim($request->request->get('title',''));
                 $category=$request->request->get('category','Autre');
@@ -547,7 +566,7 @@ final class RegieController
                     if(!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4|mkv|mp3|wav|flac|ogg)$/D',$name)||!is_file($media.'/'.$name))throw new \InvalidArgumentException('Média inconnu');
                     foreach($entries as $e)if($e['file']===$name && ($e['offset']??0)+$e['duration']>$duration+0.5)throw new \InvalidArgumentException('Durée incompatible avec le conducteur');
                 }
-                $library[$name]=['title'=>$title,'category'=>$category,'duration'=>$duration];
+                $library[$name]=array_replace($library[$name]??[],['title'=>$title,'category'=>$category,'duration'=>$duration]);
                 $this->store($var.'/library.json',$library);
                 $record($action==='upload'?'IMPORT MÉDIA':'MÉTADONNÉES',$title);
                 return $this->response(['ok'=>true,'file'=>$name]);
