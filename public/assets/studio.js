@@ -37,7 +37,7 @@ function studioLinkSlot(slot,m){
  if(!timelineCanEdit()||!trafficDraft.includes(slot))throw Error('Sélectionner un créneau modifiable');
  if(!m||!Number.isFinite(Number(m.duration))||m.duration<1)throw Error('Durée média inconnue');
  if(Math.floor(m.duration)>slot.duration)throw Error('Média trop long pour le créneau : '+duration(m.duration)+' / '+duration(slot.duration));
- slot.file=m.file;studioSimulation=null;timelineSelectedSlot=slot;
+ slot.file=m.file;studioSimulation=null;studioAuto=true;timelineSelectedSlot=slot;
  trafficRender();studioSlotInspect(slot);previewPause();previewSeek(studioCalculatedStart(slot));notify('Média associé : '+slot.title+' — '+duration(m.duration));
 }
 function studioSlotInspect(slot){
@@ -74,5 +74,7 @@ function studioReuseGeneric(slot){
  const targets=trafficDraft.filter(s=>s.type===slot.type&&!s.file&&Math.floor(m.duration)<=s.duration);
  if(!targets.length)return notify('Tous les créneaux compatibles sont déjà associés');
  if(!confirm('Associer ce générique aux '+targets.length+' créneaux encore libres ?'))return;
- for(const s of targets)s.file=m.file;studioSimulation=null;trafficRender();studioSlotInspect(slot);notify(targets.length+' associations ajoutées au projet');
+ for(const s of targets)s.file=m.file;studioSimulation=null;studioAuto=true;trafficRender();studioSlotInspect(slot);notify(targets.length+' associations ajoutées au projet');
 }
+
+for(const id of ['trafficAdIntro','trafficAdOutro','trafficFallback','trafficOpening','trafficClosing','trafficGuide','trafficClock','trafficFade','trafficBreak','trafficAdMax'])$(id).addEventListener('change',()=>{if(studioAuto&&authenticated){previewPause();trafficRender();previewRender(true);}});
