@@ -13,3 +13,18 @@ assert.equal(ctx.playoutCompose([clock,e],['ad.mp4'],start+900000,30,media).leng
 assert.throws(()=>ctx.playoutCompose([e],['ad.mp4'],start,30,media),/conflit/);
 assert.throws(()=>ctx.playoutCompose([],['ad.mp4'],start,20,media),/Budget/);
 console.log('Playout checks OK');
+
+const jingle={file:'jingle.mp4',title:'Jingle',duration:5,category:'Jingle'};
+const lib=[...media,jingle];
+const initial=ctx.playoutCompose([clock,e],['ad.mp4','ad.mp4'],start+900000,60,lib);
+const group=ctx.playoutAdGroups(initial,lib)[0];
+const target={start:group.start,end:group.end,signature:JSON.stringify(group.items)};
+const replaced=ctx.playoutReplaceAds(initial,target,ctx.playoutAdSequence(['ad.mp4'],'jingle.mp4','jingle.mp4'),lib);
+assert.equal(replaced.length,5);
+assert.equal(replaced[2].start,new Date(group.start).toISOString());
+assert.equal(replaced[4].duration,5);
+assert.equal(replaced[1].start,e.start);
+assert.throws(()=>ctx.playoutReplaceAds(initial,target,['ad.mp4','ad.mp4','jingle.mp4'],lib),/Budget/);
+assert.throws(()=>ctx.playoutReplaceAds(replaced,target,['ad.mp4'],lib),/modifié/);
+assert.equal(initial.length,4);
+console.log('Advertising replacement checks OK');
