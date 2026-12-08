@@ -21,7 +21,14 @@ def main():
     while True:
         stamp=dt.datetime.fromtimestamp(start,dt.timezone.utc).isoformat()
         cmd=[sys.executable,str(Path(__file__).with_name("broadcast-sync.py")),*rest,"--start",stamp,"--hours",str(args.hours)]
-        result=subprocess.run(cmd)
+        try:
+            result=subprocess.run(cmd,timeout=max(600,window-args.overlap))
+        except subprocess.TimeoutExpired:
+            print('Preparation timed out',flush=True)
+            if args.once:return 1
+            time.sleep(60)
+            if start+window<=time.time():start=int(time.time())-30
+            continue
         if result.returncode:
             if args.once:return result.returncode
             print("Preparation failed; retry in 60 seconds",flush=True)
@@ -30,6 +37,9 @@ def main():
             continue
         if args.once:return 0
         start+=window-args.overlap
+        if start+window<=time.time():
+            print('Encoding fell behind the live clock; restarting coverage from now',flush=True)
+            start=int(time.time())-30
         while time.time()<start-args.lead_minutes*60:
             time.sleep(min(30,max(1,start-args.lead_minutes*60-time.time())))
 if __name__=="__main__":
