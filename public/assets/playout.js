@@ -4,6 +4,7 @@ let playoutAds=[],playoutAdTarget=null;
 function playoutKind(e,library){
  if(e.file==='@clock')return 'Horloge';
  if(e.file==='@guide')return 'Présentation';
+ if(e.file==='@blue')return 'Publicité';
  if(e.file==='@mire')return 'Mire';
  const m=library.find(m=>m.file===e.file);
  if(e.hideLogo||m?.category==="Générique d'ouverture"||m?.category==="Générique de fermeture")return 'Générique';
@@ -28,7 +29,7 @@ function playoutValidate(list,library){
   const e=sorted[i],a=Date.parse(e.start),b=a+e.duration*1000,prev=sorted[i-1];
   if(!Number.isFinite(a)||!Number.isFinite(e.duration)||e.duration<=0)errors.push('Horaire invalide : '+e.title);
   if(prev&&Date.parse(prev.start)+prev.duration*1000>a)errors.push('Chevauchement : '+prev.title+' / '+e.title);
-  if(!['@clock','@guide'].includes(e.file)){
+  if(!['@clock','@guide','@blue'].includes(e.file)){
    const m=library.find(x=>x.file===e.file);
    if(!m)errors.push('Média absent : '+e.title);
    else if(!Number.isFinite(Number(m.duration))||Number(m.duration)<=0||(e.offset||0)+e.duration>Number(m.duration)+.001)errors.push('Durée média incompatible : '+e.title);
@@ -60,6 +61,8 @@ function playoutCompose(list,items,start,budget,library){
   if(list.some(e=>Date.parse(e.start)<end&&Date.parse(e.start)+e.duration*1000>cursor))throw Error('Écran en conflit avec le conducteur');
   added.push({file,title:m.title,start:new Date(cursor).toISOString(),duration});cursor=end;
  }
+ const remaining=budget-(cursor-start)/1000,gaps=added.length-1;
+ if(gaps>0&&remaining>0){const filled=[];let at=start;for(const [i,e] of added.entries()){filled.push({...e,start:new Date(at).toISOString()});at+=e.duration*1000;if(i<gaps){const d=Math.floor(remaining/gaps)+(i<remaining%gaps?1:0);if(d){filled.push({file:'@blue',title:'Écran bleu publicitaire',start:new Date(at).toISOString(),duration:d,hideLogo:true});at+=d*1000;}}}if(list.some(e=>Date.parse(e.start)<at&&Date.parse(e.start)+e.duration*1000>start))throw Error('Écran en conflit avec le conducteur');added.splice(0,added.length,...filled);}
  if(list.length+added.length>5000)throw Error('Conducteur trop volumineux');
  return [...list,...added];
 }
@@ -112,7 +115,7 @@ function playoutAdGroupsRender(){
   const h=document.createElement('strong');h.textContent='Écran '+String(i+1).padStart(2,'0')+' · '+clockFmt.format(new Date(g.start))+' → '+clockFmt.format(new Date(g.end))+' · '+duration((g.end-g.start)/1000);
   box.append(h);const ol=document.createElement('ol');
   for(const e of g.items){const li=document.createElement('li');li.textContent=e.title+' · '+duration(e.duration);ol.append(li);}
-  box.append(ol,button('Visionner',()=>{previewSeek(g.start);$('draftPlay').click();}),button('Charger dans le composeur',()=>{playoutAdTarget={start:g.start,end:g.end,signature:JSON.stringify(g.items)};playoutAds=g.items.map(e=>e.file);$('adIntro').value='';$('adOutro').value='';$('adStart').value=localInput(new Date(g.start));$('adBudget').value=(g.end-g.start)/1000;playoutAdRender();notify('Écran chargé pour remplacement. Le conducteur reste inchangé.');}));
+  box.append(ol,button('Visionner',()=>{previewSeek(g.start);$('draftPlay').click();}),button('Charger dans le composeur',()=>{playoutAdTarget={start:g.start,end:g.end,signature:JSON.stringify(g.items)};playoutAds=g.items.filter(e=>e.file!=='@blue').map(e=>e.file);$('adIntro').value='';$('adOutro').value='';$('adStart').value=localInput(new Date(g.start));$('adBudget').value=(g.end-g.start)/1000;playoutAdRender();notify('Écran chargé pour remplacement. Le conducteur reste inchangé.');}));
   root.append(box);
  }
  if(!groups.length)root.textContent='Aucun écran publicitaire dans cette journée.';
