@@ -2,7 +2,7 @@
 function trafficEpisodePlan(slots,episodes,library,catalogueRows,published,settings={}){
  const byFile=new Map(library.map(m=>[m.file,m])),rights=new Set(catalogueRows.filter(c=>['confirme','confirmes','autorise','autorises','acquis'].includes(String(c.rights||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase())).map(c=>c.id));
  const valid=episodes.filter(e=>e.status==='approved'&&rights.has(e.catalogId)&&byFile.has(e.file)&&Number(byFile.get(e.file).duration)>0).sort((a,b)=>a.season-b.season||a.episode-b.episode||a.id.localeCompare(b.id));
- const used=new Set([...published,...slots].filter(s=>s.file).map(s=>s.file)),chosen=[],missing=[];
+ const used=new Set([...published,...(settings.observed||[]),...slots].filter(s=>s.file).map(s=>s.file)),chosen=[],missing=[];
  const ordered=[...slots].sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));
  const isNews=s=>/\b(jt|journal)\b/i.test(s.title)||s.category==='Information';
  const fit=(m,s,i)=>{const end=Date.parse(s.start)+s.duration*1000,next=ordered[i+1];const limit=next&&isNews(next)?Math.min(end,Date.parse(next.start)-(settings.clock??15)*1000):end;return Math.floor(Number(m.duration))>=1&&Math.floor(Number(m.duration))*1000<=limit-Date.parse(s.start);};
@@ -28,12 +28,14 @@ function trafficEpisodePlan(slots,episodes,library,catalogueRows,published,setti
  return {chosen,missing};
 }
 
-$('trafficEpisodes').onclick=()=>{
+$('trafficEpisodes').onclick=async()=>{
  if(!timelineCanEdit())return notify('Modification indisponible',true);
- const plan=trafficEpisodePlan(trafficDraft,productionItems,media,catalogue,entries,{clock:studioSettings().clock,reruns:$('trafficReruns').checked});
+ try{await airlogLoad();}catch(e){return notify('Journal indisponible : '+e.message,true);}
+ const observed=airlogRows.filter(r=>r.file).map(r=>({file:r.file}));
+ const plan=trafficEpisodePlan(trafficDraft,productionItems,media,catalogue,entries,{clock:studioSettings().clock,reruns:$('trafficReruns').checked,observed});
  const root=$('trafficEpisodeReport');root.replaceChildren();
  const summary=document.createElement('p');summary.textContent=plan.chosen.length+' associations proposées · '+plan.missing.length+' créneaux à résoudre';root.append(summary);
  const list=document.createElement('ul');for(const p of plan.chosen){const li=document.createElement('li');li.textContent=dateFmt.format(new Date(p.slot.start))+' · '+p.slot.title+' → S'+p.episode.season+' E'+p.episode.episode+' — '+p.episode.title+(p.rerun?' (rediffusion)':'');list.append(li);}for(const p of plan.missing){const li=document.createElement('li');li.textContent=p.slot.title+' · '+p.reason;list.append(li);}root.append(list);
  if(!plan.chosen.length)return;
- const apply=button('Appliquer les associations proposées',()=>{if(!timelineCanEdit())return;const fresh=trafficEpisodePlan(trafficDraft,productionItems,media,catalogue,entries,{clock:studioSettings().clock,reruns:$('trafficReruns').checked});if(JSON.stringify(fresh.chosen)!==JSON.stringify(plan.chosen))return notify('La grille a changé : recalculer les propositions',true);for(const p of fresh.chosen){if(!p.slot.file)p.slot.file=p.file;}studioAuto=true;trafficRender();root.replaceChildren();notify(fresh.chosen.length+' épisodes associés au brouillon, aucune publication');});root.append(apply);
+ const apply=button('Appliquer les associations proposées',()=>{if(!timelineCanEdit())return;const fresh=trafficEpisodePlan(trafficDraft,productionItems,media,catalogue,entries,{clock:studioSettings().clock,reruns:$('trafficReruns').checked,observed});if(JSON.stringify(fresh.chosen)!==JSON.stringify(plan.chosen))return notify('La grille a changé : recalculer les propositions',true);for(const p of fresh.chosen){if(!p.slot.file)p.slot.file=p.file;}studioAuto=true;trafficRender();root.replaceChildren();notify(fresh.chosen.length+' épisodes associés au brouillon, aucune publication');});root.append(apply);
 };
