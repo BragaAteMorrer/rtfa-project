@@ -1,6 +1,7 @@
 """Local RTFA continuity renderer. Requires Pillow and system timezone data."""
 import datetime as dt
 import math
+import os
 from pathlib import Path
 import re
 from zoneinfo import ZoneInfo
@@ -14,7 +15,12 @@ def asset(branding, key, directory):
         if p.is_file():return p
     return None
 
-def font(size,family="sans-serif"):
+def font(size,family="eurostile"):
+    if family=="eurostile":
+        custom=os.environ.get("RTFA_EUROSTILE_FONT")
+        if custom:
+            return ImageFont.truetype(custom,size)
+        family="sans-serif"
     names={"serif":["DejaVuSerif.ttf","times.ttf"],"monospace":["DejaVuSansMono.ttf","consola.ttf"],"sans-serif":["DejaVuSans.ttf","arial.ttf"]}
     for name in names.get(family,names["sans-serif"]):
         try:return ImageFont.truetype(name,size)
@@ -73,7 +79,7 @@ def clock_frame(b,directory,t):
 def guide_frame(b,directory,entry,elapsed):
     im=background(b,"guideBackground",directory);d=ImageDraw.Draw(im)
     fg=color(b,"guideColor","#ffffff");accent=color(b,"guideAccent","#f2d89b")
-    family=b.get("guideFont","serif");size=int(32*max(80,min(130,int(b.get("guideSize",100))))/100)
+    family=b.get("guideFont","eurostile");size=int(32*max(80,min(130,int(b.get("guideSize",100))))/100)
     d.text((640,78),"AU PROGRAMME AUJOURD’HUI",font=font(39,family),fill=accent,anchor="mm")
     d.line((100,119,1180,119),fill=accent,width=2)
     lines=entry.get("lines",[])
