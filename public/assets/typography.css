@@ -4,3 +4,5 @@ h1,h2,h3,.brand,.mark,.kicker,.eyebrow,.headright time,#clock,.timelineRuler spa
 #dailyGuide{font-family:var(--guideFont,var(--rtfa-display))}
 #dailyGuide h1,#dailyGuide>p{font-family:var(--rtfa-display)}
 .timelineRuler span,.headright time,#clock,#draftStatus{font-variant-numeric:tabular-nums}
+
+#dailyGuide[style],#dailyGuide{font-family:var(--guideFont,var(--rtfa-display))}#analogClock svg text{font-family:var(--rtfa-display)}.identityGuide h4,#identityPreviewContent svg text,#identityPreviewTextLogo{font-family:var(--rtfa-display)}
