@@ -1,1 +1,1 @@
-RTFA v0.11.8-alpha — M3U, XMLTV et renouvellement HLS
+RTFA — Playout Studio fit-to-day, direct media linking, opening timing
