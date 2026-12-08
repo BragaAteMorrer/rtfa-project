@@ -33,8 +33,13 @@ final class AntenneController
                     $next=Schedule::describe($e);break;
                 }
             }
-            if($program!==null)$program['hideLogo']=$hideLogo($program);
-            if($next!==null)$next['hideLogo']=$hideLogo($next);
+            $classify=static function(array $p)use($library,$hideLogo):array{
+                $p['hideLogo']=$hideLogo($p);$kind=$p['kind']??'video';$category=$library[basename($p['url']??'')]['category']??'';
+                $p['analogTarget']=in_array($kind,['clock','guide','blue'],true)?$kind:($p['hideLogo']?'generics':(in_array($category,['Publicité','Autopromotion','Sponsoring','Jingle','Bande-annonce','Interlude'],true)?'ads':($category==='JT'||preg_match('/\b(journal|jt)\b/iu',$p['title']??'')?'news':'video')));
+                return $p;
+            };
+            if($program!==null)$program=$classify($program);
+            if($next!==null)$next=$classify($next);
             return new JsonResponse(['serverTime'=>$now,'program'=>$program,'mode'=>$mode,'next'=>$next,'branding'=>$branding],200,['Cache-Control'=>'no-store']);
         }catch(\Throwable $e){
             error_log((string)$e);
