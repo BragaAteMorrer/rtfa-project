@@ -10,19 +10,14 @@ final class BroadcastController
         $headers=['Content-Type'=>'application/vnd.apple.mpegurl','Cache-Control'=>'no-store, max-age=0'];
         $index=$root.'/var/broadcast-index.json';
         try{
-            if(!is_file($index))return new Response("#EXTM3U\n# RTFA: aucun conducteur HLS préparé\n",503,$headers);
-            $data=json_decode(file_get_contents($index),true,512,JSON_THROW_ON_ERROR);
             $schedule=$root.'/var/schedule.json';
             $modeFile=$root.'/var/antenna-mode.json';
             $mode=is_file($modeFile)?json_decode(file_get_contents($modeFile),true,512,JSON_THROW_ON_ERROR):[];
             if(($mode['mode']??'auto')==='mire'||(($mode['mode']??'auto')==='manual'&&($mode['program']['end']??0)>microtime(true)))return new Response("#EXTM3U\n# RTFA: intervention antenne, flux HLS suspendu\n",503,$headers);
             $hash=is_file($schedule)?hash_file('sha256',$schedule):hash('sha256','[]');
-            if(($data['scheduleHash']??null)!==$hash)return new Response("#EXTM3U\n# RTFA: conducteur modifié, préparation HLS requise\n",503,$headers);
-            $nextFile=$root.'/var/broadcast-next.json';
-            if(is_file($nextFile)){
-                $next=json_decode(file_get_contents($nextFile),true,512,JSON_THROW_ON_ERROR);
-                if(($next['scheduleHash']??null)===$hash&&is_int($next['start']??null)&&$next['start']>$data['start']&&is_array($next['durations']??null)&&count($next['durations'])>=3&&microtime(true)>=$next['start']+array_sum(array_slice($next['durations'],0,3))&&microtime(true)<$next['start']+array_sum($next['durations']))$data=$next;
-            }
+            $windows=\App\Service\BroadcastWindow::inspect($root.'/var',$hash,microtime(true));
+            $data=$windows['selected'];
+            if(!$data)return new Response("#EXTM3U\n# RTFA: aucune fenêtre valide pour ce conducteur\n",503,$headers+['Retry-After'=>'10']);
             $breaks=$data['discontinuities']??[];
             if(!is_array($breaks)||!array_is_list($breaks))throw new \RuntimeException('Index invalide');
             $start=$data['start']??null;$durations=$data['durations']??null;$id=$data['id']??null;
