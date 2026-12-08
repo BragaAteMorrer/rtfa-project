@@ -30,6 +30,7 @@ jobs:
       - run: node tests/traffic.cjs
       - run: node tests/playout.cjs
       - run: node tests/preview.cjs
+      - run: node tests/playback.cjs
       - run: node tests/timeline.cjs
       - run: node tests/music.cjs
       - run: bash tests/http-smoke.sh
