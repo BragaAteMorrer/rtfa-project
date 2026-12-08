@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const code=fs.readFileSync('public/assets/draft-preview.js','utf8');
-const ctx=vm.createContext({Date});
+const ctx=vm.createContext({Date,localInput:d=>d.toISOString()});
 vm.runInContext(fs.readFileSync('public/assets/playout.js','utf8'),ctx);
 vm.runInContext(code.slice(code.indexOf('function previewProgram'),code.indexOf('function previewRender')),ctx);
 const e={file:'a.mp4',title:'Opening',start:'2026-12-07T17:00:00Z',duration:30,offset:2,fade:1};
@@ -14,3 +14,17 @@ assert.equal(ctx.previewProgram({...e,file:'@missing'},[],{}),null);
 console.log('Preview programme mapping OK');
 
 assert.equal(ctx.previewProgram({...e,file:'@blue'},[],{}).analogTarget,'blue');
+
+const openingSlot={file:'',title:'Ouverture',start:'2026-12-07T16:45:00Z',duration:900};
+const opening={file:'a.mp4',title:'Ouverture',start:'2026-12-07T16:57:26Z',duration:79};
+const guide={file:'@guide',title:'Guide',start:'2026-12-07T16:58:45Z',duration:60};
+const clock={file:'@clock',title:'Horloge',start:'2026-12-07T16:59:45Z',duration:15};
+const missing={file:'@missing',title:'JT',start:'2026-12-07T17:00:00Z',duration:900};
+const sim=[opening,guide,clock,missing],at=s=>Date.parse('2026-12-07T'+s+'Z');
+assert.equal(ctx.previewResolve(at('16:50:00'),sim,[],[openingSlot],[]),null);
+assert.equal(ctx.previewResolve(at('16:57:26'),sim,[],[openingSlot],[]).file,'a.mp4');
+assert.equal(ctx.previewResolve(at('16:58:45'),sim,[],[openingSlot],[]).file,'@guide');
+assert.equal(ctx.previewResolve(at('16:59:45'),sim,[],[openingSlot],[]).file,'@clock');
+assert.equal(ctx.previewResolve(at('17:00:00'),sim,[],[openingSlot],[]).file,'@missing');
+assert.equal(ctx.previewResolve(at('16:50:00'),null,[opening,guide,clock],[openingSlot],[]),null);
+assert.equal(ctx.previewResolve(at('16:50:00'),null,[],[openingSlot],[]).file,'@missing');
