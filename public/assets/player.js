@@ -107,7 +107,7 @@ function applyBranding(brand){mireBrand=brand;
  const color=(k,d)=>/^#[0-9a-f]{6}$/i.test(brand[k]||'')?brand[k]:d;
  for(const [k,d] of Object.entries({guideColor:'#ffffff',guideAccent:'#f2d89b',clockColor:'#ebebeb',clockAccent:'#b53838',continuityBg:'#141b35'}))continuity.style.setProperty('--'+k,color(k,d));
  continuity.style.setProperty('--guideSize',String(Math.max(80,Math.min(130,Number(brand.guideSize)||100))/100));continuity.style.setProperty('--clockSize',Math.max(50,Math.min(85,Number(brand.clockSize)||85))+'%');
- continuity.style.setProperty('--guideFont',['serif','sans-serif','monospace'].includes(brand.guideFont)?brand.guideFont:'serif');
+ continuity.style.setProperty('--guideFont',brand.guideFont==='eurostile'||!brand.guideFont?'var(--rtfa-display)':['serif','sans-serif','monospace'].includes(brand.guideFont)?brand.guideFont:'var(--rtfa-display)');
  continuity.dataset.clockStyle=['classic','minimal','numbers'].includes(brand.clockStyle)?brand.clockStyle:'classic';
  const logo=document.getElementById('logo'),image=document.getElementById('logoImage');
  logo.textContent=brand.logo??'1';
