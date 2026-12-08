@@ -141,12 +141,13 @@ final class RegieController
             $revision=hash('sha256',json_encode($entries,JSON_THROW_ON_ERROR));
             if($request->isMethod('GET') && $action==='broadcast-status'){
                 if(!in_array($role,['director','operator','technician','programmer'],true))return $this->response(['error'=>'Permission insuffisante'],403);
-                $index=$this->library($var.'/broadcast-index.json');
                 $hash=is_file($var.'/schedule.json')?hash_file('sha256',$var.'/schedule.json'):hash('sha256','[]');
-                $start=$index['start']??null;$durations=$index['durations']??[];
-                $end=is_int($start)?$start+array_sum($durations):null;
-                $state=!$index?'unprepared':(($index['scheduleHash']??null)!==$hash?'stale':($mode!=='auto'?'suspended':(time()<$start?'scheduled':(time()>=$end?'expired':(time()<$start+array_sum(array_slice($durations,0,3))?'warming':'ready')))));
-                return $this->response(['state'=>$state,'start'=>$start,'end'=>$end,'segments'=>count($durations),'mode'=>$mode,'serverTime'=>time(),'url'=>'/live/index.m3u8']);
+                $now=microtime(true);$windows=\App\Service\BroadcastWindow::inspect($var,$hash,$now);$index=$windows['selected'];
+                $start=$index['start']??null;$end=$index['end']??null;$durations=$index['durations']??[];
+                $control=$this->library($var.'/antenna-mode.json');
+                $suspended=$mode==='mire'||($mode==='manual'&&($control['program']['end']??0)>$now);
+                $state=$suspended?'suspended':(!$index?(is_file($var.'/broadcast-index.json')?'stale':'unprepared'):($now<$start?'scheduled':($now>=$end?'expired':($now<$index['readyAt']?'warming':'ready'))));
+                return $this->response(['state'=>$state,'start'=>$start,'end'=>$end,'segments'=>count($durations),'mode'=>$mode,'serverTime'=>$now,'active'=>$windows['active'],'queued'=>$windows['queued'],'gapSeconds'=>$windows['gapSeconds'],'remainingSeconds'=>$windows['remainingSeconds'],'url'=>'/live/index.m3u8']);
             }
             if($request->isMethod('GET') && $action==='supervision'){
                 if(!in_array($role,['director','operator','technician'],true))return $this->response(['error'=>'Permission insuffisante'],403);
