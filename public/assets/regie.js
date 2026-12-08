@@ -127,7 +127,10 @@ async function monitor(){
 }
 setInterval(()=>$('clock').textContent=clockFmt.format(new Date(Date.now()+clockDelta)),250);
 setInterval(monitor,10000);monitor();
-load().catch(e=>{showLogin();if(e.message!=='Connexion requise')notify(e.message,true);});
+// Wait for the deferred workspace modules before restoring the operator session.
+document.addEventListener('DOMContentLoaded',()=>{
+ load().catch(e=>{showLogin();if(e.message!=='Connexion requise')notify(e.message,true);});
+},{once:true});
 
 function renderOperations(data){
   $('modeState').textContent=data.mode==='mire'?'Mode : mire forcée':data.mode==='manual'?'Mode : diffusion manuelle':'Mode : programmation automatique';
