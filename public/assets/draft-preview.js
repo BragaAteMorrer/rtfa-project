@@ -10,7 +10,8 @@ function previewProgram(e,library,settings){
  const kind=e.file==='@blue'?'blue':e.file==='@clock'?'clock':e.file==='@guide'?'guide':/\.(mp3|wav|flac|ogg)$/.test(e.file)?'audio':'video';
  const m=library.find(m=>m.file===e.file);
  const hideLogo=e.file==='@blue'||e.hideLogo===true||[settings.opening,settings.closing].includes(e.file)||["Générique d'ouverture","Générique de fermeture"].includes(m?.category)||/(ouverture|fermeture)\s+(?:d[’']\s*)?antenne/i.test(e.title);
- return {title:e.title,kind,url:['clock','guide','blue'].includes(kind)?null:'/media/'+e.file,start:Date.parse(e.start)/1000,end:Date.parse(e.start)/1000+e.duration,offset:e.offset||0,fade:e.fade||0,lines:e.lines||[],hideLogo};
+ const analogTarget=['clock','guide','blue'].includes(kind)?kind:hideLogo?'generics':playoutKind(e,library)==='Publicité'?'ads':playoutKind(e,library)==='Journal'?'news':'video';
+ return {title:e.title,kind,analogTarget,url:['clock','guide','blue'].includes(kind)?null:'/media/'+e.file,start:Date.parse(e.start)/1000,end:Date.parse(e.start)/1000+e.duration,offset:e.offset||0,fade:e.fade||0,lines:e.lines||[],hideLogo};
 }
 function previewRender(force=false){
  if(previewTime===null)return;
