@@ -1,6 +1,6 @@
 'use strict';
 function seriesDetect(title){
- const s=String(title||'').replace(/\.(mp4|webm|mkv)$/i,'');
+ const s=String(title||'').replace(/\.(mp4|webm|mkv|avi)$/i,'');
  const m=s.match(/(?:^|[^a-z0-9])s(?:aison)?[ ._-]*(\d{1,4})[ ._-]*e(?:p(?:isode)?)?[ ._-]*(\d{1,4})(?!\d)/i)||s.match(/(?:^|[^a-z0-9])(\d{1,4})x(\d{1,4})(?!\d)/i);
  if(!m||Number(m[1])<1||Number(m[2])<1)return null;
  return {season:Number(m[1]),episode:Number(m[2])};
@@ -41,7 +41,7 @@ $('seriesScan').onclick=()=>{
  seriesId=$('seriesCatalogue').value;if(!seriesId)return notify('Choisir une série',true);
  seriesRevision=productionRevision;
  const q=norm($('seriesSearch').value)||norm(catalogue.find(c=>c.id===seriesId)?.title||'');
- seriesRows=media.filter(m=>/\.(mp4|webm|mkv)$/i.test(m.file)&&Number(m.duration)>0&&norm(m.title).includes(q)).slice(0,500).map(m=>{const d=seriesDetect(m.title);return {file:m.file,mediaTitle:m.title,title:m.title.slice(0,200),season:d?.season||0,episode:d?.episode||0,selected:false};});
+ seriesRows=media.filter(m=>/\.(mp4|webm|mkv|avi)$/i.test(m.file)&&Number(m.duration)>0&&norm(m.title).includes(q)).slice(0,500).map(m=>{const d=seriesDetect(m.title);return {file:m.file,mediaTitle:m.title,title:m.title.slice(0,200),season:d?.season||0,episode:d?.episode||0,selected:false};});
  seriesRender();
 };
 $('seriesSelect').onclick=()=>{for(const r of seriesRows)r.selected=false;const errors=seriesConflicts(seriesRows,productionItems,seriesId);for(const [i,r] of seriesRows.entries()){if(!errors[i]){r.selected=true;const e=seriesConflicts(seriesRows,productionItems,seriesId);if(e[i])r.selected=false;}}seriesRender();};
