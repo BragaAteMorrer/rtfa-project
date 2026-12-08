@@ -6,7 +6,7 @@ final class Schedule
     {
         $out=[];
         foreach ($entries as $e) {
-            if (!is_array($e) || !is_string($e['title']??null) || trim($e['title'])==='' || strlen($e['title'])>200 || !is_string($e['file']??null) || (!in_array($e['file'],['@clock','@guide'],true)&&!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4|mkv|mp3|wav|flac|ogg)$/D',$e['file'])) || !is_string($e['start']??null) || !preg_match('/T.*(?:Z|[+-]\d{2}:\d{2})$/D',$e['start']) || !is_numeric($e['duration']??null)) throw new \InvalidArgumentException('Entrée invalide');
+            if (!is_array($e) || !is_string($e['title']??null) || trim($e['title'])==='' || strlen($e['title'])>200 || !is_string($e['file']??null) || (!in_array($e['file'],['@clock','@guide','@blue'],true)&&!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4|mkv|mp3|wav|flac|ogg)$/D',$e['file'])) || !is_string($e['start']??null) || !preg_match('/T.*(?:Z|[+-]\d{2}:\d{2})$/D',$e['start']) || !is_numeric($e['duration']??null)) throw new \InvalidArgumentException('Entrée invalide');
             $start=strtotime($e['start']); $duration=(float)$e['duration'];
             if ($start===false || !is_finite($duration) || $duration<=0 || $duration>86400) throw new \InvalidArgumentException('Horaire ou durée invalide');
             $entry=['title'=>trim($e['title']),'file'=>$e['file'],'start'=>gmdate('c',$start),'duration'=>$duration];
@@ -18,7 +18,7 @@ final class Schedule
                 foreach($lines as $line)if(!is_array($line)||!is_string($line['title']??null)||strlen($line['title'])>200||!is_string($line['time']??null)||!preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D',$line['time']))throw new \InvalidArgumentException('Ligne de présentation invalide');
                 $entry['lines']=array_map(fn($line)=>['title'=>$line['title'],'time'=>$line['time']],$lines);
             }
-            if(($e['hideLogo']??false)===true)$entry['hideLogo']=true;
+            if($e['file']==='@blue'||($e['hideLogo']??false)===true)$entry['hideLogo']=true;
             if($offset>0)$entry['offset']=(float)$offset;
             if($fade>0)$entry['fade']=(float)$fade;
             $out[]=$entry;
@@ -33,7 +33,7 @@ final class Schedule
         foreach($entries as $e){$start=strtotime($e['start']);$end=$start+$e['duration'];if($now >= $start && $now < $end && (self::generated($e['file'])||$exists($e['file'])))return self::describe($e);}
         return null;
     }
-    public static function generated(string $file): bool {return in_array($file,['@clock','@guide'],true);}
+    public static function generated(string $file): bool {return in_array($file,['@clock','@guide','@blue'],true);}
     public static function describe(array $e): array
     {
         $start=strtotime($e['start']);$generated=self::generated($e['file']);
