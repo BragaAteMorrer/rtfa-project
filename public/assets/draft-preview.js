@@ -13,13 +13,23 @@ function previewProgram(e,library,settings){
  const analogTarget=['clock','guide','blue'].includes(kind)?kind:hideLogo?'generics':playoutKind(e,library)==='Publicité'?'ads':playoutKind(e,library)==='Journal'?'news':'video';
  return {title:e.title,kind,analogTarget,url:['clock','guide','blue'].includes(kind)?null:'/media/'+e.file,start:Date.parse(e.start)/1000,end:Date.parse(e.start)/1000+e.duration,offset:e.offset||0,fade:e.fade||0,lines:e.lines||[],hideLogo};
 }
+function previewResolve(time,simulation,conducted,slots,library){
+ const within=x=>Date.parse(x.start)<=time&&time<Date.parse(x.start)+x.duration*1000;
+ // An existing calculated rundown is authoritative, including its deliberate gaps.
+ if(simulation!==null)return simulation.find(within)||null;
+ const dayHasEntries=conducted.some(x=>Date.parse(x.start)<=time&&time<Date.parse(x.start)+x.duration*1000)||conducted.some(x=>localInput(new Date(x.start)).slice(0,10)===localInput(new Date(time)).slice(0,10));
+ if(dayHasEntries)return conducted.find(within)||null;
+ const slot=slots.find(within);if(!slot)return null;
+ const linked=library.find(m=>m.file===slot.file);
+ if(!linked)return {...slot,file:'@missing'};
+ const length=Math.min(slot.duration,Number(linked.duration));
+ return time<Date.parse(slot.start)+length*1000?{...slot,duration:length,file:linked.file}:null;
+}
 function previewRender(force=false){
  if(previewTime===null)return;
  if(previewRunning)previewTime=previewBase+performance.now()-previewAnchor;
- const within=x=>Date.parse(x.start)<=previewTime&&previewTime<Date.parse(x.start)+x.duration*1000;
- const slot=trafficDraft.find(within),linked=slot&&media.find(m=>m.file===slot.file);
  const simulation=studioSimulation?.day===localInput(new Date(previewTime)).slice(0,10)?studioSimulation.entries:null;
- const e=(simulation||entries).find(within)||(slot?{...slot,file:linked&&previewTime<Date.parse(slot.start)+linked.duration*1000?linked.file:'@missing'}:null);
+ const e=previewResolve(previewTime,simulation,entries,trafficDraft,media);
  previewEntry=e;
  if(document.activeElement!==$('draftTime'))$('draftTime').value=localInput(new Date(previewTime));
  $('draftStatus').textContent=clockFmt.format(new Date(previewTime))+' · '+(e?.title||'Mire')+(e?.file==='@missing'?' — média à associer':'');
