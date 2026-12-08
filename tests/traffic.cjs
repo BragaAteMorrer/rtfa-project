@@ -59,3 +59,9 @@ assert.equal(linkedOpening[0].file,opening79.file);
 assert.equal(linkedOpening[0].duration,79);
 assert.equal(linkedOpening[0].start,'2026-12-07T16:57:26.000Z');
 assert.equal(linkedOpening[1].start,'2026-12-07T16:58:45.000Z');
+
+const partial=compile(slots.map(s=>s.title==='Missing'?{...s,file:''}:s),{...config,fallback:''},media,true);
+assert.ok(partial.entries.some(e=>e.file==='@missing'&&e.title==='Missing'));
+assert.ok(partial.entries.some(e=>e.file==='@clock'));
+assert.equal(partial.missing.length,1);
+assert.throws(()=>compile(slots,{...config,fallback:''},media),/Aucun média/);
