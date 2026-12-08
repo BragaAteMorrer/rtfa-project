@@ -5,10 +5,10 @@ const thumbObserver=new IntersectionObserver(items=>{for(const item of items)if(
 function thumbAttach(parent,m){
  const box=document.createElement('span');box.className='studioThumb';box.dataset.file=m.file;
  box.textContent=/\.(mp3|wav|flac|ogg)$/i.test(m.file)?'♪':'▸';parent.prepend(box);
- if(/\.(mp4|webm|mkv)$/i.test(m.file))thumbObserver.observe(box);
+ if(/\.(mp4|webm|mkv|avi)$/i.test(m.file))thumbObserver.observe(box);
 }
 function thumbRequest(file,box){
- if(!/^[a-zA-Z0-9_-]+\.(mp4|webm|mkv)$/.test(file))return;
+ if(!/^[a-zA-Z0-9_-]+\.(mp4|webm|mkv|avi)$/.test(file))return;
  if(thumbCache.has(file)){thumbPaint(box,thumbCache.get(file));return;}
  if(thumbWait.has(file)){thumbWait.get(file).push(box);return;}
  thumbWait.set(file,[box]);thumbQueue.push(file);thumbProcess();
@@ -42,7 +42,7 @@ function timelineMediaDecorate(block,entry,source,clipStart,clipEnd){
  if(!source||!Number.isFinite(Number(source.duration))||source.duration<=0||clipEnd<=clipStart)return;
  const from=(entry.offset||0)+(clipStart-Date.parse(entry.start))/1000,to=from+(clipEnd-clipStart)/1000;
  const layer=document.createElement('span');layer.className='timelineMediaLayer';layer.setAttribute('aria-hidden','true');
- if(/\.(mp4|webm|mkv)$/i.test(source.file)){const thumb=document.createElement('span');thumb.className='timelineThumb';thumb.dataset.file=source.file;layer.append(thumb);thumbObserver.observe(thumb);}
+ if(/\.(mp4|webm|mkv|avi)$/i.test(source.file)){const thumb=document.createElement('span');thumb.className='timelineThumb';thumb.dataset.file=source.file;layer.append(thumb);thumbObserver.observe(thumb);}
  const wave=source.probe?.quality?.waveform;
  if(Array.isArray(wave)&&wave.length){
   const canvas=document.createElement('canvas');canvas.className='timelineWave';canvas.width=240;canvas.height=28;
