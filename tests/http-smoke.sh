@@ -15,7 +15,7 @@ cleanup() {
     cat "$log"
   fi
   rm -f "$log"
-  rm -rf "$work" var/sessions var/regie-password var/regie.lock var/login.lock var/login-attempts.json var/library.json var/schedule.json var/schedule-history.json var/antenna-mode.json var/branding.json var/newsroom.json var/audit.json var/templates.json var/uploads var/identity var/accounts.json var/audience.lock var/audience-live.json var/audience-history.json var/backups public/media
+  rm -rf "$work" var/sessions var/regie-password var/regie.lock var/login.lock var/login-attempts.json var/library.json var/schedule.json var/schedule-history.json var/antenna-mode.json var/branding.json var/newsroom.json var/audit.json var/templates.json var/uploads var/overlay-uploads var/identity var/accounts.json var/audience.lock var/audience-live.json var/audience-history.json var/backups public/media
   exit "$code"
 }
 trap cleanup EXIT
@@ -38,6 +38,12 @@ curl -fsS "$base/regie.html" >/dev/null
 [[ "$(curl -sS -o /dev/null -w '%{http_code}' -X POST -d 'password=RTFA-ci-password-2026' "$base/api/regie?action=login")" == 403 ]]
 curl -fsS -c "$work/cookies" -H 'X-RTFA-Request: regie' -d 'password=RTFA-ci-password-2026' "$base/api/regie?action=login" > "$work/login"
 csrf=$(php -r '$d=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR);echo $d["csrf"];' "$work/login")
+
+# The overlay transfer must never publish an incomplete file.
+overlay=$(curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d 'size=32' "$base/api/regie?action=overlay-begin" | php -r '$d=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR);echo $d["id"];')
+[[ "$overlay" =~ ^[a-f0-9]{32}$ ]]
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d "analogUpload=$overlay" "$base/api/regie?action=branding")" == 422 ]]
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d "id=$overlay" "$base/api/regie?action=overlay-cancel" >/dev/null
 curl -fsS -b "$work/cookies" "$base/api/regie" > "$work/state"
 rev=$(php -r '$d=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR);echo $d["revision"];' "$work/state")
 [[ "$(curl -sS -o /dev/null -w '%{http_code}' -b "$work/cookies" -H 'X-RTFA-Request: regie' -X POST "$base/api/regie?action=schedule")" == 403 ]]
