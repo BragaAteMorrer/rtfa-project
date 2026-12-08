@@ -28,10 +28,17 @@ try{
     if($total>86401||$start+$total<=time())throw new RuntimeException('Expired or oversized broadcast window');
     chmod($dir,0755);
     foreach($durations as $i=>$d)chmod($dir.'/'.sprintf('seg%06d.ts',$i),0644);
+    // Stage future windows without replacing the currently playable window.
+    $activePath=$var.'/broadcast-index.json';
+    $active=is_file($activePath)?json_decode(file_get_contents($activePath),true,512,JSON_THROW_ON_ERROR):null;
+    $destination=$activePath;
+    if(is_array($active)&&($active['scheduleHash']??null)===$hash&&($active['start']??0)<$start&&($active['start']??0)+array_sum($active['durations']??[])>time()){
+        $destination=$var.'/broadcast-next.json';
+    }
     $tmp=tempnam($var,'broadcast-');
     try{
         chmod($tmp,0600);
-        if(file_put_contents($tmp,json_encode($data,JSON_THROW_ON_ERROR))===false||!rename($tmp,$var.'/broadcast-index.json'))throw new RuntimeException('Activation failed');
+        if(file_put_contents($tmp,json_encode($data,JSON_THROW_ON_ERROR))===false||!rename($tmp,$destination))throw new RuntimeException('Activation failed');
     }finally{if(is_file($tmp))unlink($tmp);}
-    echo "Activated HLS: ".count($durations)." segments, ".gmdate('c',$start)." to ".gmdate('c',(int)($start+$total))."\n";
+    echo ($destination===$activePath?"Activated HLS: ":"Staged HLS: ").count($durations)." segments, ".gmdate('c',$start)." to ".gmdate('c',(int)($start+$total))."\n";
 }catch(Throwable $e){fwrite(STDERR,$e->getMessage()."\n");exit(1);}finally{flock($lock,LOCK_UN);fclose($lock);}
