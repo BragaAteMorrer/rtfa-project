@@ -1,0 +1,13 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const code=fs.readFileSync('public/assets/player.js','utf8'),ctx=vm.createContext({});
+vm.runInContext(code.slice(code.indexOf('function playbackMedia'),code.indexOf('function clearStandby')),ctx);
+const p={kind:'video',url:'/media/a.mp4',start:100,end:160,offset:12};
+assert.equal(ctx.playbackShouldPrepare(p,84),false);
+assert.equal(ctx.playbackShouldPrepare(p,85),true);
+assert.equal(ctx.playbackShouldPrepare(p,99,true),false);
+assert.equal(ctx.playbackShouldPrepare(p,100),false);
+assert.equal(ctx.playbackShouldPrepare({...p,kind:'clock'},90),false);
+assert.equal(ctx.playbackShouldPrepare({...p,url:'https://example.com/a.mp4'},90),false);
+assert.notEqual(ctx.playbackKey(p),ctx.playbackKey({...p,offset:13}));
+assert.notEqual(ctx.playbackKey(p),ctx.playbackKey({...p,start:101}));
+console.log('Playback preparation tests OK');
