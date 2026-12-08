@@ -1,1 +1,1 @@
-RTFA — correction preview des espaces de mire et générique calculé
+RTFA — déploiement web sans APT ni FFmpeg
