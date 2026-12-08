@@ -7,7 +7,7 @@ function studioLoad(data){studioProjectList(data);if(!studioProfileLoaded){studi
 function studioBin(){
  const root=$('studioMediaList');root.replaceChildren();const q=norm($('studioMediaSearch').value),cat=$('studioMediaCategory').value;
  const list=media.filter(m=>(!cat||m.category===cat)&&norm(m.title+' '+m.category).includes(q));
- for(const m of list){const b=button(m.title+' · '+duration(m.duration),()=>{notify(m.category+' · Glisser ce média sur un créneau');});b.className='studioMediaItem';b.draggable=Number(m.duration)>0;b.ondragstart=ev=>{ev.dataTransfer.setData('text/rtfa-media',m.file);ev.dataTransfer.effectAllowed='copy';};root.append(b);}
+ for(const m of list){const b=button(m.title+' · '+duration(m.duration),()=>{notify(m.category+' · Glisser ce média sur un créneau');});b.className='studioMediaItem';if(typeof thumbAttach==='function')thumbAttach(b,m);b.draggable=Number(m.duration)>0;b.ondragstart=ev=>{ev.dataTransfer.setData('text/rtfa-media',m.file);ev.dataTransfer.effectAllowed='copy';};root.append(b);}
  if(!list.length){const p=document.createElement('p');p.textContent='Aucun média. Importer des fichiers dans Médiathèque.';root.append(p);}
 }
 for(const c of categories)$('studioMediaCategory').add(new Option(c,c));
