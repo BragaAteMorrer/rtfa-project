@@ -40,13 +40,22 @@ try{
         }
     }
     $destination=$activePath;
+    if(is_array($active)&&($active['scheduleHash']??null)===$hash&&($active['start']??0)>=$start)throw new RuntimeException('Outdated or duplicate window; refusing backwards activation');
     if(is_array($active)&&($active['scheduleHash']??null)===$hash&&($active['start']??0)<$start&&($active['start']??0)+array_sum($active['durations']??[])>time()){
-        $destination=$var.'/broadcast-next.json';
+        if(is_file($nextPath)){
+            $pending=json_decode(file_get_contents($nextPath),true,512,JSON_THROW_ON_ERROR);
+            if(($pending['scheduleHash']??null)===$hash&&($pending['start']??0)>$start)throw new RuntimeException('A newer relay is already staged');
+        }
+        $destination=$nextPath;
     }
     $tmp=tempnam($var,'broadcast-');
     try{
         chmod($tmp,0600);
         if(file_put_contents($tmp,json_encode($data,JSON_THROW_ON_ERROR))===false||!rename($tmp,$destination))throw new RuntimeException('Activation failed');
     }finally{if(is_file($tmp))unlink($tmp);}
+    if($destination===$activePath&&is_file($nextPath)){
+        $pending=json_decode(file_get_contents($nextPath),true,512,JSON_THROW_ON_ERROR);
+        if(($pending['scheduleHash']??null)!==$hash||($pending['start']??0)<=$start)unlink($nextPath);
+    }
     echo ($destination===$activePath?"Activated HLS: ":"Staged HLS: ").count($durations)." segments, ".gmdate('c',$start)." to ".gmdate('c',(int)($start+$total))."\n";
 }catch(Throwable $e){fwrite(STDERR,$e->getMessage()."\n");exit(1);}finally{flock($lock,LOCK_UN);fclose($lock);}
