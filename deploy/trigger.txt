@@ -1,1 +1,1 @@
-RTFA — Series Manager import groupé des épisodes
+RTFA — Playback Engine double lecteur et préchargement
