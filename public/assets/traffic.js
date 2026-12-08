@@ -85,7 +85,7 @@ function trafficParse(){
   trafficDraft=next;trafficRender();$('trafficReport').textContent=next.length+' créneaux importés, non publiés';
  }catch(e){$('trafficReport').textContent=e.message;}
 }
-function trafficRender(){if(typeof studioSimulation!=='undefined')studioSimulation=null;
+function trafficRender(){if(typeof studioRefreshSimulation==='function')studioRefreshSimulation(timelineDay||localInput(new Date(trafficDraft[0]?.start||Date.now())).slice(0,10));
  if(typeof renderInteractiveTimeline==='function')renderInteractiveTimeline();
  const root=$('trafficRows');root.replaceChildren();
  for(const slot of trafficDraft.filter(s=>!timelineDay||localInput(new Date(s.start)).slice(0,10)===timelineDay)){
