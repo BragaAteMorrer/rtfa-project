@@ -28,6 +28,8 @@ for attempt in {1..20}; do
 done
 curl -fsS --max-time 15 http://127.0.0.1:8080/api/antenne | php -r '$d=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR);exit(is_array($d)&&isset($d["serverTime"])&&array_key_exists("program",$d)?0:1);'
 curl -fsS --max-time 15 http://127.0.0.1:8080/api/programmes | php -r '$d=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR);exit(is_array($d)&&isset($d["programmes"])&&is_array($d["programmes"])?0:1);'
+curl -fsS http://127.0.0.1:8080/iptv.m3u | grep -F 'tvg-id="rtfa.lapremiere"' >/dev/null
+curl -fsS http://127.0.0.1:8080/epg.xml | php -r '$x=simplexml_load_string(stream_get_contents(STDIN));exit($x&&(string)$x->channel["id"]==="rtfa.lapremiere"?0:1);'
 echo "HTTP smoke tests OK"
 
 base=http://127.0.0.1:8080
