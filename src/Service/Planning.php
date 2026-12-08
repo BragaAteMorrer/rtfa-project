@@ -4,7 +4,7 @@ final class Planning
 {
     public static function settings(array $v,callable $exists):array{
         $out=[];
-        foreach(['fallback','opening','closing'] as $k){
+        foreach(['fallback','opening','closing','adIntro','adOutro'] as $k){
             $file=$v[$k]??'';
             if(!is_string($file)||($file!==''&&(!preg_match('/^[a-zA-Z0-9_-]+\.(mp4|webm|mkv|mp3|wav|flac|ogg)$/D',$file)||!$exists($file))))throw new \InvalidArgumentException('Média de configuration absent : '.$k);
             $out[$k]=$file;
