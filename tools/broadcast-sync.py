@@ -18,6 +18,7 @@ def main():
     p.add_argument("--mire",required=True,type=Path)
     p.add_argument("--allow-static-continuity",action="store_true")
     p.add_argument("--identity",type=Path)
+    p.add_argument("--known-hosts",type=Path)
     p.add_argument("--port",type=int,default=22)
     a=p.parse_args()
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.@-]*",a.host) or not re.fullmatch(r"[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*",a.remote_root):
@@ -30,6 +31,9 @@ def main():
     if a.identity:
         ssh+=["-i",str(a.identity)]
         scp+=["-i",str(a.identity)]
+    if a.known_hosts:
+        for command in (ssh,scp):
+            command.extend(["-o",f"UserKnownHostsFile={a.known_hosts}"])
     def remote(command):
         return subprocess.check_output(ssh+[a.host,command])
     start=dt.datetime.fromisoformat(a.start.replace("Z","+00:00"))

@@ -1,6 +1,11 @@
 name: Deploy RTFA to o2switch
 on:
   workflow_dispatch:
+    inputs:
+      publish_hls:
+        description: Publier une fenêtre HLS de deux heures
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -28,7 +33,7 @@ jobs:
       - name: Install local-render test dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg
+          sudo apt-get install -y ffmpeg librsvg2-bin
           python3 -m pip install Pillow tzdata
       - name: Build and verify
         run: |
@@ -109,6 +114,7 @@ jobs:
           echo "Runner exception requested"
       - name: Deploy over SSH
         env:
+          PUBLISH_HLS: ${{ inputs.publish_hls || (github.event_name == 'push' && github.event.head_commit.message == 'Deploy RTFA and publish HLS') }}
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
@@ -134,6 +140,13 @@ jobs:
           "${ssh[@]}" 'mkdir -p "$HOME/rtfa-deploy"'
           "${ssh[@]}" "umask 077; cat > \$HOME/rtfa-deploy/incoming-$GITHUB_SHA.tar.gz" < /tmp/rtfa-release.tar.gz
           "${ssh[@]}" "bash -s -- $GITHUB_SHA" < deploy/o2switch.sh
+          if [[ "$PUBLISH_HLS" == true ]]; then
+            rsvg-convert -w 1280 -h 720 public/assets/mire.svg > "$dir/mire.png"
+            start=$(date -u -d '2 minutes ago' +%FT%TZ)
+            python3 tools/broadcast-sync.py --host "$SSH_USER@chips.o2switch.net" --identity "$dir/key" --known-hosts "$dir/known_hosts" --start "$start" --hours 2 --mire "$dir/mire.png"
+            curl --fail --silent --show-error --retry 4 --max-time 15 https://rtfa.bragaatemorrer.fr/live/index.m3u8 > "$dir/playlist"
+            grep -q '^#EXTINF:' "$dir/playlist"
+          fi
       - name: Remove temporary runner exception
         if: always() && steps.firewall.outputs.created == 'true'
         env:
