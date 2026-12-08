@@ -1,5 +1,5 @@
 {
-  "source": "Grille_TV_MilitaryRP(3).xlsx — 04 Conducteur",
+  "source": "Grille_TV_MilitaryRP(3).xlsx — 04 Conducteur — révision éditoriale RTFA du 8 décembre 2026",
   "effectiveFrom": "2026-12-18",
   "common": [
     [
@@ -80,9 +80,9 @@
       [
         "20:15",
         30,
-        "TV-0148",
-        "Jeux télévisés",
-        "Questions pour un champion"
+        "TV-RTFA-H",
+        "Film / Série",
+        "H"
       ],
       [
         "20:45",
@@ -94,9 +94,9 @@
       [
         "21:00",
         75,
-        "TV-0002",
-        "Film / Série",
-        "Papa Schultz"
+        "TV-RTFA-LES-NULS",
+        "Divertissement",
+        "Les Nuls, l’émission"
       ],
       [
         "22:15",
@@ -123,28 +123,21 @@
       ],
       [
         "20:15",
-        30,
-        "TV-0149",
-        "Jeux télévisés",
-        "Le Juste Prix"
+        55,
+        "TV-RTFA-STARSKY-HUTCH",
+        "Film / Série",
+        "Starsky et Hutch"
       ],
       [
-        "20:45",
-        15,
-        "TV-0079",
-        "Culture / Musique",
-        "Jukebox"
-      ],
-      [
-        "21:00",
+        "21:10",
         75,
         "TV-0003",
         "Film / Série",
         "Inspecteur Derrick"
       ],
       [
-        "22:15",
-        45,
+        "22:25",
+        35,
         "TV-0079",
         "Culture / Musique",
         "Jukebox"
@@ -167,14 +160,7 @@
       ],
       [
         "20:15",
-        30,
-        "TV-0151",
-        "Jeux télévisés",
-        "Le Millionnaire"
-      ],
-      [
-        "20:45",
-        15,
+        45,
         "TV-0079",
         "Culture / Musique",
         "Jukebox"
@@ -204,28 +190,21 @@
       ],
       [
         "20:15",
-        30,
-        "TV-0152",
-        "Jeux télévisés",
-        "Tout le monde veut prendre sa place"
+        55,
+        "TV-RTFA-STARSKY-HUTCH",
+        "Film / Série",
+        "Starsky et Hutch"
       ],
       [
-        "20:45",
-        15,
-        "TV-0079",
-        "Culture / Musique",
-        "Jukebox"
-      ],
-      [
-        "21:00",
+        "21:10",
         75,
         "TV-0005",
         "Documentaire",
         "Documentaire armée française"
       ],
       [
-        "22:15",
-        45,
+        "22:25",
+        35,
         "TV-0088",
         "Culture / Musique",
         "Concerts des musiques militaires"
@@ -249,9 +228,9 @@
       [
         "20:15",
         30,
-        "TV-0155",
-        "Jeux télévisés",
-        "Questions pour un soldat"
+        "TV-RTFA-H",
+        "Film / Série",
+        "H"
       ],
       [
         "20:45",
@@ -330,9 +309,9 @@
       [
         "20:15",
         45,
-        "TV-0079",
+        "TV-0092",
         "Culture / Musique",
-        "Jukebox"
+        "Variétés françaises"
       ],
       [
         "21:00",
