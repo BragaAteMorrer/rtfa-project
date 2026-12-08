@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_hls:
-        description: Publier une fenêtre HLS de deux heures
+        description: Publier une fenêtre HLS de vingt minutes
         type: boolean
         default: false
   push:
@@ -20,7 +20,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
         with:
@@ -143,7 +143,7 @@ jobs:
           if [[ "$PUBLISH_HLS" == true ]]; then
             rsvg-convert -w 1280 -h 720 public/assets/mire.svg > "$dir/mire.png"
             start=$(date -u -d '2 minutes ago' +%FT%TZ)
-            python3 tools/broadcast-sync.py --host "$SSH_USER@chips.o2switch.net" --identity "$dir/key" --known-hosts "$dir/known_hosts" --start "$start" --hours 2 --mire "$dir/mire.png"
+            python3 tools/broadcast-sync.py --host "$SSH_USER@chips.o2switch.net" --identity "$dir/key" --known-hosts "$dir/known_hosts" --start "$start" --hours 0.3333333333333333 --mire "$dir/mire.png"
             curl --fail --silent --show-error --retry 4 --max-time 15 https://rtfa.bragaatemorrer.fr/live/index.m3u8 > "$dir/playlist"
             grep -q '^#EXTINF:' "$dir/playlist"
           fi
