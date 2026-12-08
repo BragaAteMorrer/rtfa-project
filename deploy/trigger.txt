@@ -1,1 +1,1 @@
-RTFA v0.11.3.1-alpha — remplacement d'écrans et jingles
+RTFA — grille publique récurrente et écrans publicitaires automatiques avec jingles
