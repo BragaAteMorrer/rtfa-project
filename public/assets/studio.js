@@ -37,7 +37,7 @@ function studioLinkSlot(slot,m){
  if(!timelineCanEdit()||!trafficDraft.includes(slot))throw Error('Sélectionner un créneau modifiable');
  if(!m||!Number.isFinite(Number(m.duration))||m.duration<1)throw Error('Durée média inconnue');
  if(Math.floor(m.duration)>slot.duration)throw Error('Média trop long pour le créneau : '+duration(m.duration)+' / '+duration(slot.duration));
- slot.file=m.file;timelineSelectedSlot=slot;
+ slot.file=m.file;studioSimulation=null;timelineSelectedSlot=slot;
  trafficRender();studioSlotInspect(slot);previewPause();previewSeek(Date.parse(slot.start));notify('Média associé : '+slot.title+' — '+duration(m.duration));
 }
 function studioSlotInspect(slot){
@@ -48,5 +48,24 @@ function studioSlotInspect(slot){
  const m=media.find(m=>m.file===slot.file);const info=document.createElement('p');info.textContent=m?'Associé : '+m.title+' · '+duration(m.duration):'Aucun média associé';root.append(info);
  const b=button('Associer au créneau',()=>{try{studioLinkSlot(slot,media.find(m=>m.file===select.value));}catch(e){notify(e.message,true);}});b.disabled=!timelineCanEdit();root.append(b);
  if(slot.file){const clear=button('Dissocier',()=>{if(!timelineCanEdit())return;slot.file='';trafficRender();studioSlotInspect(slot);previewRender(true);});root.append(clear);}
+ if(slot.file&&['opening','closing'].includes(slot.type))root.append(button('Réutiliser sur les autres journées',()=>{try{studioReuseGeneric(slot);}catch(e){notify(e.message,true);}}));
  const note=document.createElement('p');note.textContent=slot.type==='opening'?'Le générique sera placé à rebours avant la présentation et le JT.':slot.type==='closing'?'Le générique sera placé à la fin du créneau.':'Les publicités, jingles et horloges seront calculés lors de la génération.';root.append(note);
+}
+
+let studioSimulation=null;
+function studioSimulateDay(){
+ const day=timelineDay||localInput(new Date(trafficDraft[0]?.start||Date.now())).slice(0,10);
+ const slots=trafficDraft.filter(s=>localInput(new Date(s.start)).slice(0,10)===day);
+ if(!slots.length)throw Error('Aucun créneau pour cette journée');
+ const result=trafficCompile(slots,studioSettings(),media,true);
+ studioSimulation={day,entries:result.entries};previewPause();renderInteractiveTimeline();previewSeek(Date.parse(result.entries[0].start));
+ notify('Simulation hors antenne : '+result.missing.length+' médias manquants · '+result.screens+' écrans publicitaires');
+}
+function studioReuseGeneric(slot){
+ if(!timelineCanEdit()||!['opening','closing'].includes(slot.type)||!slot.file)throw Error('Associer un générique avant de le réutiliser');
+ const m=media.find(m=>m.file===slot.file);if(!m)throw Error('Média absent');
+ const targets=trafficDraft.filter(s=>s.type===slot.type&&!s.file&&Math.floor(m.duration)<=s.duration);
+ if(!targets.length)return notify('Tous les créneaux compatibles sont déjà associés');
+ if(!confirm('Associer ce générique aux '+targets.length+' créneaux encore libres ?'))return;
+ for(const s of targets)s.file=m.file;studioSimulation=null;trafficRender();studioSlotInspect(slot);notify(targets.length+' associations ajoutées au projet');
 }
