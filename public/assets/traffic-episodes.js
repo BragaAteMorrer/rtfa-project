@@ -1,0 +1,29 @@
+'use strict';
+function trafficEpisodePlan(slots,episodes,library,catalogueRows,published,settings={}){
+ const byFile=new Map(library.map(m=>[m.file,m])),rights=new Set(catalogueRows.filter(c=>['confirme','confirmes','autorise','autorises','acquis'].includes(String(c.rights||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase())).map(c=>c.id));
+ const valid=episodes.filter(e=>e.status==='approved'&&rights.has(e.catalogId)&&byFile.has(e.file)&&Number(byFile.get(e.file).duration)>0).sort((a,b)=>a.season-b.season||a.episode-b.episode||a.id.localeCompare(b.id));
+ const used=new Set([...published,...slots].filter(s=>s.file).map(s=>s.file)),chosen=[],missing=[];
+ const ordered=[...slots].sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));
+ const isNews=s=>/\b(jt|journal)\b/i.test(s.title)||s.category==='Information';
+ const fit=(m,s,i)=>{const end=Date.parse(s.start)+s.duration*1000,next=ordered[i+1];const limit=next&&isNews(next)?Math.min(end,Date.parse(next.start)-(settings.clock??15)*1000):end;return Math.floor(Number(m.duration))>=1&&Math.floor(Number(m.duration))*1000<=limit-Date.parse(s.start);};
+ const rerunUsed=new Set();
+ for(const [i,s] of ordered.entries()){
+  if(s.file||s.type==='opening'||s.type==='closing')continue;
+  const rerun=s.category==='Rediffusion'||s.catalogId==='TV-0217';
+  if(rerun&&!settings.reruns)continue;
+  if(rerun){
+   const t=Date.parse(s.start), candidates=valid.filter(e=>!rerunUsed.has(e.file)&&fit(byFile.get(e.file),s,i));
+   const previous=[...published,...ordered.filter(x=>x.file),...chosen.map(x=>({...x.slot,file:x.file}))].filter(x=>Date.parse(x.start)+x.duration*1000<=t).sort((a,b)=>Date.parse(b.start)-Date.parse(a.start));
+   const e=previous.map(x=>candidates.find(e=>e.file===x.file)).find(Boolean);
+   if(e){chosen.push({slot:s,file:e.file,episode:e,rerun:true});rerunUsed.add(e.file);}else missing.push({slot:s,reason:'Aucun épisode antérieur compatible'});
+   continue;
+  }
+  const pool=valid.filter(e=>e.catalogId===s.catalogId);
+  if(!pool.length)continue;
+  const e=pool.find(e=>!used.has(e.file));
+  if(!e){missing.push({slot:s,reason:'Tous les épisodes disponibles sont déjà programmés'});continue;}
+  if(!fit(byFile.get(e.file),s,i)){missing.push({slot:s,reason:'Le prochain épisode dépasse la durée disponible'});continue;}
+  chosen.push({slot:s,file:e.file,episode:e,rerun:false});used.add(e.file);
+ }
+ return {chosen,missing};
+}
