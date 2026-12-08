@@ -13,8 +13,8 @@ try{
   return $data;
  };
  $schedule=$read('schedule');$library=$read('library');$catalogue=$read('catalogue');$projects=$read('planning');$production=$read('production');
- $files=[];foreach(glob($root.'/public/media/*.{mp4,webm,mkv,mp3,wav,flac,ogg}',GLOB_BRACE)?:[] as $path){
-  $file=basename($path);if(!is_file($path)||!preg_match('/^[a-zA-Z0-9_-]+\.(mp4|webm|mkv|mp3|wav|flac|ogg)$/D',$file))continue;
+ $files=[];foreach(glob($root.'/public/media/*.{mp4,webm,mkv,avi,mp3,wav,flac,ogg}',GLOB_BRACE)?:[] as $path){
+  $file=basename($path);if(!is_file($path)||!preg_match('/^[a-zA-Z0-9_-]+\.(mp4|webm|mkv|avi|mp3|wav|flac|ogg)$/D',$file))continue;
   $files[$file]=['file'=>$file,'title'=>$library[$file]['title']??$file,'category'=>$library[$file]['category']??'Autre','duration'=>$library[$file]['duration']??null,'bytes'=>filesize($path)];
  }
  $issues=[];$last=null;
