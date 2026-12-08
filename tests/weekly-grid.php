@@ -11,7 +11,7 @@ if($s[1]['start']!=='2027-03-28T16:00:00+00:00')throw new RuntimeException('DST 
 $week=WeeklyGrid::slots($t,'2026-12-21',7);
 $zone=new DateTimeZone('Europe/Paris');
 $expected=['H','Starsky et Hutch','Jukebox','Starsky et Hutch','H','Jukebox','Variétés françaises'];
-$prime=['Les Nuls, l’émission','Inspecteur Derrick','Sport — à définir','Documentaire armée française','Cinéma — Comédie','Cinéma — Action / Militaire','Cinéma — Classiques / Histoire'];
+$prime=['Les Nuls, l\'émission','Inspecteur Derrick','Sport — à définir','Documentaire armée française','Cinéma — Comédie','Cinéma — Action / Militaire','Cinéma — Classiques / Histoire'];
 $lookup=[];
 foreach($week as $e){
     $local=(new DateTimeImmutable($e['start']))->setTimezone($zone);
