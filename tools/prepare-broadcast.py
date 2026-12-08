@@ -42,6 +42,14 @@ def main():
     branding=json.loads(args.branding.read_text(encoding="utf-8")) if args.branding else {}
     library=json.loads(args.library.read_text(encoding="utf-8")) if args.library else {}
     profile=json.loads(args.profile.read_text(encoding="utf-8")) if args.profile else {}
+    analog=None
+    if branding.get("analogEnabled") is True:
+        name=branding.get("analogVideo","")
+        if not re.fullmatch(r"[a-f0-9]{32}\.mp4",name):
+            raise ValueError("Invalid analog overlay asset")
+        analog=args.identity_dir/name
+        if not analog.is_file():raise FileNotFoundError(analog)
+        if "video" not in streams(analog):raise ValueError("Analog overlay has no video stream")
     mire=continuity.asset(branding,"mireImage",args.identity_dir) or args.mire
     if branding.get("mireAudio")=="radio" and not args.allow_static_continuity:
         raise ValueError("Live radio cannot be pre-encoded; use explicit test mode or choose silent/tone mire")
@@ -150,8 +158,25 @@ def main():
                 fade=min(float(entry.get("fade",0)),seconds/2)
                 if fade>0 and elapsed==0:vf+=f",fade=t=in:st=0:d={fade}";af+=f",afade=t=in:st=0:d={fade}"
                 if fade>0 and elapsed+seconds>=float(entry["duration"])-.001:vf+=f",fade=t=out:st={seconds-fade}:d={fade}";af+=f",afade=t=out:st={seconds-fade}:d={fade}"
-            if not clean:
-                command += ["-i",str(overlay),"-filter_complex_threads","1","-filter_complex",f"[{video}]{vf}[base];[base][2:v]overlay=0:0:format=auto[vout]","-map","[vout]"] if audio.startswith("1:") else ["-i",str(overlay),"-filter_complex_threads","1","-filter_complex",f"[{video}]{vf}[base];[base][1:v]overlay=0:0:format=auto[vout]","-map","[vout]"]
+            category=library.get(entry["file"],{}).get("category","") if entry else ""
+            target_kind=("mire" if not entry else entry["file"][1:] if generated or blue else "generics" if clean else "ads" if category in ("Publicité","Autopromotion","Sponsoring","Jingle","Bande-annonce","Interlude") else "news" if category=="JT" or re.search(r"\b(journal|jt)\b",entry.get("title",""),re.I) else "video")
+            opacity=max(0,min(100,float(branding.get("analogOpacity",15))))/100
+            use_analog=analog is not None and not blue and opacity>0 and target_kind in branding.get("analogTargets",["video","news","ads","generics","clock","guide","mire"])
+            if not clean or use_analog:
+                filters=[f"[{video}]{vf}[base]"]; current="base"
+                input_index=2 if audio.startswith("1:") else 1
+                if not clean:
+                    command += ["-i",str(overlay)]
+                    filters.append(f"[{current}][{input_index}:v]overlay=0:0:format=auto[branded]")
+                    current="branded";input_index+=1
+                if use_analog:
+                    mode={"screen":"screen","normal":"normal","overlay":"overlay","multiply":"multiply"}.get(branding.get("analogBlend"),"screen")
+                    command += ["-stream_loop","-1","-i",str(analog)]
+                    filters.append(f"[{input_index}:v]scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,setsar=1,fps=25,format=gbrp,setpts=PTS-STARTPTS[effect]")
+                    filters.append(f"[{current}]format=gbrp[mainrgb]")
+                    filters.append(f"[mainrgb][effect]blend=all_mode={mode}:all_opacity={opacity}:shortest=1,format=yuv420p[analogout]")
+                    current="analogout"
+                command += ["-filter_complex_threads","1","-filter_complex",";".join(filters),"-map",f"[{current}]"]
             else:command += ["-map",video,"-vf",vf]
             command += ["-map", audio, "-t", str(seconds), "-af",af, "-c:v", "libx264", "-preset", "veryfast",
                         "-pix_fmt", "yuv420p", "-b:v", "1500k", "-maxrate", "1800k",
