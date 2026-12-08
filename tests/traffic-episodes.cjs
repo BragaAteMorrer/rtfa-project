@@ -12,3 +12,10 @@ assert.equal(plan([slot('19:00')],episodes,library,[],[],{}).chosen.length,0);
 p=plan([slot('18:00'),slot('23:15','TV-0217')],episodes,library,cat,[],{reruns:true});assert.equal(p.chosen[1].file,'1.mp4');assert.equal(p.chosen[1].rerun,true);
 assert.equal(plan([slot('19:00')],episodes,library.map(m=>({...m,duration:1900})),cat,[],{}).chosen.length,0);
 console.log('Episode planning tests OK');
+
+const historical=[{file:'2.mp4',lastSeen:Date.parse('2026-12-17T20:00:00+01:00')/1000}];
+p=plan([slot('23:15','TV-0217')],episodes,library,cat,[],{reruns:true,observed:historical});
+assert.equal(p.chosen[0].file,'2.mp4');
+assert.equal(plan([slot('23:15','TV-0217')],episodes,library,cat,[],{reruns:true,observed:[{file:'2.mp4',lastSeen:Date.parse('2026-12-19T20:00:00+01:00')/1000}]}).chosen.length,0);
+assert.equal(plan([slot('23:15','TV-0217')],episodes,library,[],[],{reruns:true,observed:historical}).chosen.length,0);
+console.log('Historical rerun tests OK');
