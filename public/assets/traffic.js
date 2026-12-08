@@ -112,7 +112,7 @@ function trafficCompile(slots,settings,catalog,partial=false){
  const fallback=byFile.get(settings.fallback)||catalog.find(m=>m.category==='Programme de remplacement'&&m.duration>=1),opening=byFile.get(settings.opening)||catalog.find(m=>m.category==="Générique d'ouverture"&&m.duration>=1),closing=byFile.get(settings.closing)||catalog.find(m=>m.category==="Générique de fermeture"&&m.duration>=1);
  const intro=byFile.get(settings.adIntro),outro=byFile.get(settings.adOutro);
  for(const [key,m] of [['adIntro',intro],['adOutro',outro]])if(settings[key]&&(!m||m.category!=='Jingle'||!Number.isFinite(Number(m.duration))||m.duration<1))throw Error('Jingle publicitaire invalide : '+key);
- const ads=catalog.filter(m=>['Publicité','Autopromotion','Sponsoring','Bande-annonce','Interlude'].includes(m.category)&&Number.isFinite(Number(m.duration))&&Math.floor(m.duration)>=1);
+ const ads=catalog.filter(m=>m.adEnabled!==false&&['Publicité','Autopromotion','Sponsoring','Bande-annonce','Interlude'].includes(m.category)&&Number.isFinite(Number(m.duration))&&Math.floor(m.duration)>=1);
  let screens=0,adSeconds=0;
  let lastAd='';const adUsage=new Map();if(typeof airlogRows!=='undefined')for(const row of airlogRows){if(row.file&&row.lastSeen>=Date.now()/1000-7*86400)adUsage.set(row.file,(adUsage.get(row.file)||0)+1);}
  function add(m,title,start,len,offset=0,hideLogo=false){
