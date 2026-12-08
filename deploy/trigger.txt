@@ -1,1 +1,1 @@
-RTFA — Eurostile continuity and preview audio peak meter
+RTFA v0.11.8-alpha — M3U, XMLTV et renouvellement HLS
