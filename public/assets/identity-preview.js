@@ -35,7 +35,7 @@ function identityRender(){
   for(const [id,y,width,color] of [['identityHour',48,5,fg],['identityMinute',22,3,fg],['identitySecond',12,1.5,accent]])dial.append(identitySvg('line',{id,x1:100,y1:105,x2:100,y2:y,stroke:color,'stroke-width':width}));
   dial.append(identitySvg('circle',{cx:100,cy:100,r:3,fill:accent}));content.append(dial);identityClockTick();
  }else if(identityMode==='guide'){
-  const guide=document.createElement('div');guide.className='identityGuide';guide.style.fontFamily=identityValue('guideFont');guide.style.color=identityValue('guideColor');guide.style.fontSize=identityNumber('guideSize',80,130,100)*.022+'cqw';
+  const guide=document.createElement('div');guide.className='identityGuide';guide.style.fontFamily=identityValue('guideFont')==='eurostile'?'var(--rtfa-display)':identityValue('guideFont');guide.style.color=identityValue('guideColor');guide.style.fontSize=identityNumber('guideSize',80,130,100)*.022+'cqw';
   const heading=document.createElement('h4');heading.textContent='AU PROGRAMME AUJOURD’HUI';heading.style.color=identityValue('guideAccent');guide.append(heading);
   const actual=entries.find(e=>e.file==='@guide'&&e.lines?.length)?.lines;
   const lines=actual||[{time:'18:00',title:'Le Journal'},{time:'18:30',title:'Documentaire'},{time:'19:30',title:'Émission'},{time:'20:00',title:'Le Grand Journal'},{time:'21:00',title:'Le film de votre soirée'},{time:'23:00',title:'Le Journal de la nuit'}];
