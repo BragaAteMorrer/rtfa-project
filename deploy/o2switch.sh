@@ -67,7 +67,7 @@ ln -s "$root/shared/broadcast" "$release/public/broadcast"
 ln -s "$root/shared/fonts" "$release/public/fonts"
 cat > "$root/shared/fonts/.htaccess" <<'FONT_RULES'
 Options -Indexes
-<FilesMatch "^(?!eurostile-extended\.woff2$).+">
+<FilesMatch "^(?!eurostile\.woff2$).+">
     Require all denied
 </FilesMatch>
 AddType font/woff2 .woff2
