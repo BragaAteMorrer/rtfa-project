@@ -20,7 +20,7 @@ function seriesRefreshPick(){
  el.replaceChildren(new Option('Choisir une série',''));
  for(const c of catalogue)el.add(new Option(c.title+' · '+c.id,c.id));
  el.value=old;
- $('seriesStatus').querySelector('[value="approved"]').disabled=!allowed('*')&&!['director','editor'].includes(typeof currentUser!=='undefined'?currentUser?.role:'');
+ const status=$('seriesStatus');status.querySelector('[value="approved"]').disabled=!['director','editor'].includes(currentOperator?.role);if(status.selectedOptions[0]?.disabled)status.value='review';
 }
 function seriesRender(){
  const root=$('seriesRows');root.replaceChildren();
