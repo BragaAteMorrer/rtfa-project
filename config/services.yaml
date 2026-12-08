@@ -19,3 +19,6 @@ services:
 
     App\Controller\BroadcastController:
         public: true
+
+    App\Controller\IptvController:
+        public: true
