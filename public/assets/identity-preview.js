@@ -48,6 +48,7 @@ function identityAnalogRender(){
  identityForm.elements.namedItem('analogTargets').value=targets.join(',');
  const opacity=identityNumber('analogOpacity',0,100,15),src=identityAsset('analogVideo'),enabled=identityValue('analogEnabled')==='1'&&targets.includes(identityMode)&&!!src;
  $('analogValue').textContent=opacity+'% (transparence '+(100-opacity)+'%)';
+ el.loop=true;el.defaultMuted=true;el.muted=true;el.volume=0;
  el.style.opacity=opacity/100;el.style.mixBlendMode=identityValue('analogBlend');el.hidden=!enabled;
  if(enabled){if(el.getAttribute('src')!==src)el.src=src;el.play().catch(()=>{$('analogStatus').textContent='Prévisualisation vidéo indisponible';});}else el.pause();
 }
