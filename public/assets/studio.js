@@ -23,3 +23,12 @@ function studioAssociate(){
 }
 $('trafficAssociate').onclick=studioAssociate;
 $('trafficCheck').onclick=()=>{const missing=trafficDraft.filter(s=>!s.file&&s.type!=='opening'&&s.type!=='closing');const invalid=trafficDraft.filter(s=>s.file&&!media.some(m=>m.file===s.file&&m.duration>0&&Math.floor(m.duration)<=s.duration));const profile=studioSettings();$('trafficReport').textContent=trafficDraft.length+' créneaux · '+missing.length+' non associés · '+invalid.length+' médias absents ou trop longs · '+(profile.fallback?'secours configuré':'aucun secours')+'. '+(missing.length&&!profile.fallback?'Compléter les médias avant le calcul.':'Vérifier le rendu avant publication.');};
+
+$('weeklyGenerate').onclick=()=>run(async()=>{
+ if(!allowed('schedule'))throw Error('Permission insuffisante');
+ const d=await api('weekly-grid',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({from:$('weeklyFrom').value,days:Number($('weeklyDays').value)})});
+ const next=[...trafficDraft];let added=0,skipped=0;
+ for(const slot of d.slots){const a=Date.parse(slot.start),b=a+slot.duration*1000;if(next.some(p=>Date.parse(p.start)<b&&Date.parse(p.start)+p.duration*1000>a)){skipped++;continue;}next.push(slot);added++;}
+ if(next.length>5000)throw Error('Limite de 5000 créneaux');
+ trafficDraft=next.sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));timelineDay=$('weeklyFrom').value;trafficRender();$('weeklyStatus').textContent=added+' créneaux ajoutés · '+skipped+' conflits conservés sans écrasement. Enregistrer le projet.';
+});
