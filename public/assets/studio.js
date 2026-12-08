@@ -38,27 +38,34 @@ function studioLinkSlot(slot,m){
  if(!m||!Number.isFinite(Number(m.duration))||m.duration<1)throw Error('Durée média inconnue');
  if(Math.floor(m.duration)>slot.duration)throw Error('Média trop long pour le créneau : '+duration(m.duration)+' / '+duration(slot.duration));
  slot.file=m.file;studioSimulation=null;timelineSelectedSlot=slot;
- trafficRender();studioSlotInspect(slot);previewPause();previewSeek(Date.parse(slot.start));notify('Média associé : '+slot.title+' — '+duration(m.duration));
+ trafficRender();studioSlotInspect(slot);previewPause();previewSeek(studioCalculatedStart(slot));notify('Média associé : '+slot.title+' — '+duration(m.duration));
 }
 function studioSlotInspect(slot){
  const root=$('playoutInspector');root.replaceChildren();
  const h=document.createElement('strong');h.textContent=slot.title;root.append(h);
  const p=document.createElement('p');p.textContent=dateFmt.format(new Date(slot.start))+' · Créneau '+duration(slot.duration);root.append(p);
  const select=document.createElement('select');select.add(new Option('Choisir un média',''));for(const m of media.filter(m=>Number(m.duration)>=1))select.add(new Option(m.title+' · '+duration(m.duration),m.file));select.value=slot.file||'';root.append(select);
- const m=media.find(m=>m.file===slot.file);const info=document.createElement('p');info.textContent=m?'Associé : '+m.title+' · '+duration(m.duration):'Aucun média associé';root.append(info);
+ const m=media.find(m=>m.file===slot.file);const info=document.createElement('p');info.textContent=m?'Associé : '+m.title+' · '+duration(m.duration):'Aucun média associé';root.append(info);if(studioSimulation){const p=document.createElement('p');p.textContent='Début calculé : '+clockFmt.format(new Date(studioCalculatedStart(slot)));root.append(p);}
  const b=button('Associer au créneau',()=>{try{studioLinkSlot(slot,media.find(m=>m.file===select.value));}catch(e){notify(e.message,true);}});b.disabled=!timelineCanEdit();root.append(b);
  if(slot.file){const clear=button('Dissocier',()=>{if(!timelineCanEdit())return;slot.file='';trafficRender();studioSlotInspect(slot);previewRender(true);});root.append(clear);}
  if(slot.file&&['opening','closing'].includes(slot.type))root.append(button('Réutiliser sur les autres journées',()=>{try{studioReuseGeneric(slot);}catch(e){notify(e.message,true);}}));
  const note=document.createElement('p');note.textContent=slot.type==='opening'?'Le générique sera placé à rebours avant la présentation et le JT.':slot.type==='closing'?'Le générique sera placé à la fin du créneau.':'Les publicités, jingles et horloges seront calculés lors de la génération.';root.append(note);
 }
 
-let studioSimulation=null;
+let studioSimulation=null,studioAuto=true,studioSimulationError='';
+function studioRefreshSimulation(day){
+ studioSimulation=null;studioSimulationError='';if(!studioAuto)return;
+ const slots=trafficDraft.filter(s=>localInput(new Date(s.start)).slice(0,10)===day);if(!slots.length)return;
+ try{const result=trafficCompile(slots,studioSettings(),media,true);studioSimulation={day,entries:result.entries,missing:result.missing,screens:result.screens};}catch(e){studioSimulationError=e.message;}
+}
+function studioCalculatedStart(slot){const rows=studioSimulation?.entries||[];const m=media.find(m=>m.file===slot.file);const t=Date.parse(slot.start);const e=slot.type==='opening'?rows.find(e=>e.file===m?.file&&e.hideLogo&&Date.parse(e.start)<t+slot.duration*1000):slot.type==='closing'?rows.find(e=>e.file===m?.file&&e.hideLogo&&Date.parse(e.start)>=t):rows.find(e=>e.title===slot.title&&Date.parse(e.start)>=t&&Date.parse(e.start)<t+slot.duration*1000);return e?Date.parse(e.start):t;}
+
 function studioSimulateDay(){
  const day=timelineDay||localInput(new Date(trafficDraft[0]?.start||Date.now())).slice(0,10);
  const slots=trafficDraft.filter(s=>localInput(new Date(s.start)).slice(0,10)===day);
  if(!slots.length)throw Error('Aucun créneau pour cette journée');
  const result=trafficCompile(slots,studioSettings(),media,true);
- previewPause();studioSimulation={day,entries:result.entries};renderInteractiveTimeline();previewSeek(Date.parse(result.entries[0].start));
+ previewPause();studioSimulation={day,entries:result.entries,missing:result.missing,screens:result.screens};renderInteractiveTimeline();previewSeek(Date.parse(result.entries[0].start));
  notify('Simulation hors antenne : '+result.missing.length+' médias manquants · '+result.screens+' écrans publicitaires');
 }
 function studioReuseGeneric(slot){
