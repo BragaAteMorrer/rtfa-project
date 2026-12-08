@@ -66,7 +66,7 @@ def main():
         if a1 > cursor:
             blocks.append((None, a1-cursor, 0, None, cursor, 0))
         file = e["file"]
-        if file in ("@clock", "@guide"):
+        if file in ("@clock", "@guide", "@blue"):
             blocks.append((None,b1-a1,0,e,a1,a1-a))
         else:
             if not re.fullmatch(r"[a-zA-Z0-9_-]+\.(mp4|webm|mkv|mp3|wav|flac|ogg)", file):
@@ -89,13 +89,17 @@ def main():
                 raise ValueError("Block shorter than one video frame")
             kinds = streams(path) if path else set()
             command = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y"]
+            blue=entry and entry["file"]=="@blue"
             generated=entry and entry["file"] in ("@clock","@guide")
             clean=not entry or entry.get("hideLogo",False) or entry["file"] in (profile.get("opening"),profile.get("closing")) or library.get(entry["file"],{}).get("category") in ("Générique d'ouverture","Générique de fermeture") or bool(re.search(r"(ouverture|fermeture)\s+(d[’']\s*)?antenne",entry.get("title",""),re.I))
             audio_only=path and "video" not in kinds
             overlay=tmp/"logo.png"
             continuity.logo_layer(branding,args.identity_dir).save(overlay)
             frame_dir=tmp/f"frames{n}"
-            if generated:
+            if blue:
+                command += ["-f","lavfi","-i","color=c=blue:s=1280x720:r=25","-f","lavfi","-i","anullsrc=r=48000:cl=stereo"]
+                video="0:v:0";audio="1:a:0";clean=True
+            elif generated:
                 frame_dir.mkdir()
                 for second in range(math.ceil(seconds)):
                     if entry["file"]=="@clock":
