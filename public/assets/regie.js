@@ -49,7 +49,7 @@ function renderMedia(){
   $('mediaCount').textContent=media.length;$('mediaList').replaceChildren();
   const term=$('filter').value.toLowerCase();
   for(const m of media.filter(m=>(m.title+' '+m.category+' '+m.file).toLowerCase().includes(term))){
-    const tr=document.createElement('tr');cell(tr,m.title);cell(tr,m.category);cell(tr,duration(m.duration));cell(tr,(m.bytes/1048576).toFixed(1)+' Mio');const td=cell(tr,'');
+    const tr=document.createElement('tr');cell(tr,m.title);cell(tr,m.category);cell(tr,duration(m.duration));cell(tr,(m.bytes/1048576).toFixed(1)+' Mio');const td=cell(tr,'');td.append(button('Fiche technique',()=>mediaTechnical(m)));
     td.append(button('Voir',()=>{const v=$('preview');v.hidden=false;v.src='/media/'+encodeURIComponent(m.file);v.play().catch(()=>{});}),button('Métadonnées',()=>{const f=$('metadata');f.hidden=false;for(const k of ['file','title','category','duration'])f.elements.namedItem(k).value=m[k]??'';}));
     td.append(button('Supprimer',()=>run(async()=>{if(!confirm('Supprimer définitivement ce média ?'))return;await api('delete',{method:'POST',body:new URLSearchParams({file:m.file})});await load({keepDraft:dirty});notify('Média supprimé');})));$('mediaList').append(tr);
   }
