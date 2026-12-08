@@ -20,11 +20,13 @@ const initial=ctx.playoutCompose([clock,e],['ad.mp4','ad.mp4'],start+900000,60,l
 const group=ctx.playoutAdGroups(initial,lib)[0];
 const target={start:group.start,end:group.end,signature:JSON.stringify(group.items)};
 const replaced=ctx.playoutReplaceAds(initial,target,ctx.playoutAdSequence(['ad.mp4'],'jingle.mp4','jingle.mp4'),lib);
-assert.equal(replaced.length,5);
+assert.equal(replaced.length,7);
 assert.equal(replaced[2].start,new Date(group.start).toISOString());
-assert.equal(replaced[4].duration,5);
+assert.equal(replaced[6].duration,5);assert.equal(replaced[3].duration,10);assert.equal(replaced[5].duration,10);
 assert.equal(replaced[1].start,e.start);
 assert.throws(()=>ctx.playoutReplaceAds(initial,target,['ad.mp4','ad.mp4','jingle.mp4'],lib),/Budget/);
 assert.throws(()=>ctx.playoutReplaceAds(replaced,target,['ad.mp4'],lib),/modifié/);
 assert.equal(initial.length,4);
 console.log('Advertising replacement checks OK');
+
+const four=[70,70,70,69].map((duration,i)=>({file:'p'+i+'.mp4',title:'Pub '+i,category:'Publicité',duration}));const six={...jingle,duration:6};const blue=ctx.playoutCompose([], [six.file,...four.map(x=>x.file),six.file],start,300,[six,...four]);assert.equal(blue.reduce((n,x)=>n+x.duration,0),300);assert.equal(JSON.stringify(blue.filter(x=>x.file==='@blue').map(x=>x.duration)),JSON.stringify([2,2,2,2,1]));
