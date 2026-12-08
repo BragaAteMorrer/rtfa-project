@@ -92,6 +92,8 @@ document.addEventListener('visibilitychange',resumePage);window.addEventListener
 
 function identityUrl(id){return typeof id==='string'&&/^[a-f0-9]{32}\.(png|jpg|webp)$/.test(id)?'/api/identity/'+id:null;}
 function applyBranding(brand){mireBrand=brand;
+ const overlay=document.getElementById('analogOverlay');const enabled=brand.analogEnabled===true;overlay.hidden=!enabled;overlay.style.opacity=String(Math.max(0,Math.min(50,Number(brand.analogOpacity??15)))/100);if(enabled){if(!overlay.hasAttribute('src'))overlay.src='/analog/overlay.mp4';overlay.play().catch(()=>{});}else if(overlay.hasAttribute('src')){overlay.pause();overlay.removeAttribute('src');overlay.load();}
+
  const color=(k,d)=>/^#[0-9a-f]{6}$/i.test(brand[k]||'')?brand[k]:d;
  for(const [k,d] of Object.entries({guideColor:'#ffffff',guideAccent:'#f2d89b',clockColor:'#ebebeb',clockAccent:'#b53838',continuityBg:'#141b35'}))continuity.style.setProperty('--'+k,color(k,d));
  continuity.style.setProperty('--guideSize',String(Math.max(80,Math.min(130,Number(brand.guideSize)||100))/100));continuity.style.setProperty('--clockSize',Math.max(50,Math.min(85,Number(brand.clockSize)||85))+'%');
