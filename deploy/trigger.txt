@@ -1,1 +1,1 @@
-RTFA — nouvelle grille de soirée : H, Starsky et Hutch, Les Nuls, musique
+RTFA — synchronisation de la grille avec le catalogue Google Sheets (TV-0157)
