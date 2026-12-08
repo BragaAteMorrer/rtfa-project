@@ -27,3 +27,5 @@ foreach([array_replace($guide,['lines'=>[]]),array_replace($guide,['lines'=>[['t
 echo "Continuity boundary tests OK\n";
 
 $blue=\App\Service\Schedule::validate([['file'=>'@blue','title'=>'Écran bleu','start'=>'2026-12-18T18:00:00Z','duration'=>2]]);if(\App\Service\Schedule::describe($blue[0])['kind']!=='blue'||!$blue[0]['hideLogo'])throw new RuntimeException('Blue separator invalid');
+
+check(Schedule::validate([array_replace($e,['file'=>'episode.avi'])])[0]['file']==='episode.avi');
