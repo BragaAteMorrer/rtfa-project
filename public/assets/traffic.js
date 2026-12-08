@@ -132,7 +132,8 @@ function trafficCompile(slots,settings,catalog){
    const m=pool[Math.floor(Math.random()*pool.length)];chosen.push(m);remaining-=Math.floor(m.duration);lastAd=m.file;
   }
   if(!chosen.length)return 0;
-  for(const m of [intro,...chosen,outro].filter(Boolean)){const len=Math.floor(m.duration);add(m,m.title,start+used,len);used+=len;}
+  const sequence=[intro,...chosen,outro].filter(Boolean),gaps=sequence.length-1;
+  for(const [i,m] of sequence.entries()){const len=Math.floor(m.duration);add(m,m.title,start+used,len);used+=len;if(i<gaps){const blue=Math.floor(remaining/gaps)+(i<remaining%gaps?1:0);if(blue){out.push({file:'@blue',title:'Écran bleu publicitaire',start:new Date((start+used)*1000).toISOString(),duration:blue,hideLogo:true});used+=blue;}}}
   if(out.length>5000)throw Error('Conducteur trop volumineux');
   screens++;adSeconds+=used;return used;
  }
