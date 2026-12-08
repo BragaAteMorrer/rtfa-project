@@ -1,1 +1,1 @@
-RTFA v0.11.2-alpha — timeline avancée, Eurostile, miniatures et récupération locale
+RTFA v0.11.3-alpha — écrans publicitaires et diagnostic opérationnel
