@@ -158,6 +158,10 @@ final class RegieController
                 $backupTimes=array_map('filemtime',$backupFiles);
                 return $this->response(['audience'=>$audience,'health'=>['php'=>PHP_VERSION,'mode'=>$mode,'scheduleCount'=>count($entries),'missingMedia'=>array_keys($missing),'diskFree'=>disk_free_space($var),'diskTotal'=>disk_total_space($var),'lastBackup'=>$backupTimes?max($backupTimes):null,'scheduledProgram'=>$current,'release'=>is_file($root.'/public/release.txt')?trim(file_get_contents($root.'/public/release.txt')):null]]);
             }
+            if($request->isMethod('GET') && $action==='airlog'){
+                if(!in_array($role,['director','programmer','operator','technician'],true))return $this->response(['error'=>'Permission insuffisante'],403);
+                return $this->response(['rows'=>array_reverse(array_slice(\App\Service\AirLog::read($var),-2000))]);
+            }
             if($request->isMethod('GET') && $action==='state'){
                 $files=[];
                 foreach(glob($media.'/*.{webm,mp4,mkv,mp3,wav,flac,ogg}',GLOB_BRACE)?:[] as $path){
