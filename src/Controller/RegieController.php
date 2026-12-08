@@ -45,10 +45,10 @@ final class RegieController
     private const ROLES=['director','programmer','operator','editor','journalist','technician','observer'];
     private const RIGHTS=[
         'director'=>['*'],
-        'programmer'=>['media-markers','weekly-grid','schedule','history','template-save','template-delete','traffic-import','catalogue-save','catalogue-import','catalogue-delete','planning-save','planning-delete','profile-save','production-save','production-delete'],
+        'programmer'=>['media-markers','weekly-grid','schedule','history','template-save','template-delete','traffic-import','catalogue-save','catalogue-import','catalogue-delete','planning-save','planning-delete','profile-save','production-save','production-delete','production-import'],
         'operator'=>['take','mode'],
-        'editor'=>['news-save','production-save','production-delete'],
-        'journalist'=>['news-save','production-save'],
+        'editor'=>['news-save','production-save','production-delete','production-import'],
+        'journalist'=>['news-save','production-save','production-import'],
         'technician'=>['media-probe','media-markers','upload','metadata','delete','upload-begin','upload-chunk','upload-status','upload-finish','upload-cancel','branding','overlay-begin','overlay-chunk','overlay-cancel'],
         'observer'=>[],
     ];
@@ -192,6 +192,26 @@ final class RegieController
                 $this->store($var.'/catalogue.json',$catalogue);
                 $record('CATALOGUE',$action.' / '.count($catalogue).' fiches');
                 return $this->response(['ok'=>true,'catalogue'=>array_values($catalogue),'catalogueRevision'=>hash('sha256',json_encode($catalogue,JSON_THROW_ON_ERROR))]);
+            }
+            if($action==='production-import'){
+                $body=json_decode($request->getContent(),true,512,JSON_THROW_ON_ERROR);
+                if(!is_array($body)||($body['revision']??null)!==hash('sha256',json_encode($production,JSON_THROW_ON_ERROR)))return $this->response(['error'=>'Production modifiée : actualiser'],409);
+                $items=$body['items']??null;
+                if(!is_array($items)||!array_is_list($items)||count($items)<1||count($items)>500||count($production)+count($items)>5000)throw new \InvalidArgumentException('Lot invalide ou limite atteinte');
+                $known=[];$used=[];
+                foreach($production as $p){$known[$p['catalogId'].'/'.$p['season'].'/'.$p['episode']]=true;if($p['file']!=='')$used[$p['catalogId'].'/'.$p['file']]=true;}
+                foreach($items as $raw){
+                    if(!is_array($raw))throw new \InvalidArgumentException('Épisode invalide');
+                    $item=Production::validate($raw,$catalogue,fn($file)=>is_file($media.'/'.$file));
+                    if($item['file']===''||!in_array($item['status'],['review','approved'],true))throw new \InvalidArgumentException('Média final et état à valider ou validé requis');
+                    if($item['status']==='approved'&&!in_array($role,['director','editor'],true))return $this->response(['error'=>'Validation réservée à la direction et à la rédaction en chef'],403);
+                    $key=$item['catalogId'].'/'.$item['season'].'/'.$item['episode'];$fileKey=$item['catalogId'].'/'.$item['file'];
+                    if(isset($known[$key])||isset($used[$fileKey]))throw new \InvalidArgumentException('Doublon : '.$item['title']);
+                    $known[$key]=true;$used[$fileKey]=true;$id=bin2hex(random_bytes(12));
+                    $production[$id]=$item+['id'=>$id,'updated'=>gmdate('c'),'actor'=>$user['username']?:'root'];
+                }
+                $this->store($var.'/production.json',$production);$record('PRODUCTION','production-import / '.count($items));
+                return $this->response(['ok'=>true,'production'=>array_values($production),'productionRevision'=>hash('sha256',json_encode($production,JSON_THROW_ON_ERROR))]);
             }
             if(in_array($action,['production-save','production-delete'],true)){
                 $body=json_decode($request->getContent(),true,512,JSON_THROW_ON_ERROR);
