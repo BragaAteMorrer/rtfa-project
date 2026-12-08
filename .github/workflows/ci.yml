@@ -20,6 +20,7 @@ jobs:
       - run: php tests/schedule.php
       - run: php tests/airlog.php
       - run: node tests/traffic-episodes.cjs
+      - run: node tests/series-manager.cjs
       - run: php tests/planning.php
       - run: php tests/media-analysis.php
       - run: php tests/weekly-grid.php
