@@ -54,10 +54,10 @@ def main():
         for name in ("branding.json","library.json","traffic-profile.json"):
             (base/name).write_bytes(remote(f'if test -f {root}/shared/var/{name}; then cat {root}/shared/var/{name}; else printf "{{}}"; fi'))
         branding=json.loads((base/"branding.json").read_bytes())
-        for key in ("logoImage","mireImage","guideBackground","clockBackground","guideAudio"):
+        for key in ("logoImage","mireImage","guideBackground","clockBackground","guideAudio","analogVideo"):
             f=branding.get(key,"")
             if not f:continue
-            if not re.fullmatch(r"[a-f0-9]{32}\.(png|jpg|webp|mp3|wav|ogg)",f):raise ValueError("Invalid identity asset")
+            if not re.fullmatch(r"[a-f0-9]{32}\.(png|jpg|webp|mp3|wav|ogg|mp4)",f):raise ValueError("Invalid identity asset")
             subprocess.run(scp+[f"{a.host}:{root}/shared/var/identity/{f}",str(identity/f)],check=True)
         out=base/"out"
         cmd=[sys.executable,str(Path(__file__).with_name("prepare-broadcast.py")),"--schedule",str(schedule),"--media",str(media),"--start",a.start,"--hours",str(a.hours),"--mire",str(a.mire.resolve()),"--out",str(out)]
