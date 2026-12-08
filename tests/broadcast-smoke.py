@@ -12,7 +12,9 @@ with tempfile.TemporaryDirectory() as t:
     (p/"media").mkdir()
     Image.new("RGB",(1280,720),"#141b35").save(p/"mire.png")
     start=dt.datetime(2026,12,7,17,0,tzinfo=dt.timezone.utc)
+    subprocess.run(["ffmpeg","-v","error","-y","-f","lavfi","-i","color=c=red:s=320x180:r=25","-t","6","-c:v","mpeg4",str(p/"media"/"episode.avi")],check=True)
     entries=[
+        {"file":"episode.avi","title":"AVI","start":start.isoformat(),"duration":6},
         {"file":"@clock","title":"Horloge","start":(start+dt.timedelta(seconds=6)).isoformat(),"duration":6},
         {"file":"@guide","title":"Programmes","start":(start+dt.timedelta(seconds=12)).isoformat(),"duration":6,"lines":[{"title":"Journal","time":"18:00"}]},
         {"file":"@blue","title":"Bleu","start":(start+dt.timedelta(seconds=18)).isoformat(),"duration":6}
