@@ -58,7 +58,7 @@ function studioRefreshSimulation(day){
  const slots=trafficDraft.filter(s=>localInput(new Date(s.start)).slice(0,10)===day);if(!slots.length)return;
  try{const result=trafficCompile(slots,studioSettings(),media,true);studioSimulation={day,entries:result.entries,missing:result.missing,screens:result.screens};}catch(e){studioSimulationError=e.message;}
 }
-function studioCalculatedStart(slot){const rows=studioSimulation?.entries||[];const m=media.find(m=>m.file===slot.file);const t=Date.parse(slot.start);const e=slot.type==='opening'?rows.find(e=>e.file===m?.file&&e.hideLogo&&Date.parse(e.start)<t+slot.duration*1000):slot.type==='closing'?rows.find(e=>e.file===m?.file&&e.hideLogo&&Date.parse(e.start)>=t):rows.find(e=>e.title===slot.title&&Date.parse(e.start)>=t&&Date.parse(e.start)<t+slot.duration*1000);return e?Date.parse(e.start):t;}
+function studioCalculatedStart(slot){const rows=studioSimulation?.entries||[];const m=media.find(m=>m.file===(slot.file||studioSettings().opening));const t=Date.parse(slot.start);const e=slot.type==='opening'?rows.find(e=>e.file===m?.file&&e.hideLogo&&Date.parse(e.start)<t+slot.duration*1000):slot.type==='closing'?rows.find(e=>e.file===m?.file&&e.hideLogo&&Date.parse(e.start)>=t):rows.find(e=>e.title===slot.title&&Date.parse(e.start)>=t&&Date.parse(e.start)<t+slot.duration*1000);return e?Date.parse(e.start):t;}
 
 function studioSimulateDay(){
  const day=timelineDay||localInput(new Date(trafficDraft[0]?.start||Date.now())).slice(0,10);
