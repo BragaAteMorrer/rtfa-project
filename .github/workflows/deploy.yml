@@ -18,7 +18,7 @@ concurrency:
 jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: production
     timeout-minutes: 25
     steps:
@@ -31,9 +31,10 @@ jobs:
           extensions: zip, simplexml, fileinfo
           tools: composer:v2
       - name: Install local-render test dependencies
+        timeout-minutes: 4
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg librsvg2-bin
+          sudo apt-get -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=2 update
+          sudo apt-get -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=2 install -y --no-install-recommends ffmpeg librsvg2-bin
           python3 -m pip install Pillow tzdata
       - name: Build and verify
         run: |
