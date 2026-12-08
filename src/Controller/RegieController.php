@@ -49,7 +49,7 @@ final class RegieController
         'operator'=>['take','mode'],
         'editor'=>['news-save','production-save','production-delete'],
         'journalist'=>['news-save','production-save'],
-        'technician'=>['media-probe','media-markers','upload','metadata','delete','upload-begin','upload-chunk','upload-status','upload-finish','upload-cancel','branding'],
+        'technician'=>['media-probe','media-markers','upload','metadata','delete','upload-begin','upload-chunk','upload-status','upload-finish','upload-cancel','branding','overlay-begin','overlay-chunk','overlay-cancel'],
         'observer'=>[],
     ];
     private function identity(string $var,string $username): ?array
@@ -383,6 +383,37 @@ final class RegieController
                 $record('TAKE',$title);
                 return $this->response(['ok'=>true]);
             }
+            if(in_array($action,['overlay-begin','overlay-chunk','overlay-cancel'],true)){
+                $dir=$var.'/overlay-uploads';
+                if(!is_dir($dir)&&!mkdir($dir,0700,true)&&!is_dir($dir))throw new \RuntimeException('Stockage temporaire indisponible');
+                foreach(glob($dir.'/*.json')?:[] as $old){
+                    if(filemtime($old)<time()-86400){$key=basename($old,'.json');if(preg_match('/^[a-f0-9]{32}$/D',$key)){@unlink($dir.'/'.$key.'.part');@unlink($old);}}
+                }
+                $owner=$user['username'];
+                if($action==='overlay-begin'){
+                    $size=filter_var($request->request->get('size'),FILTER_VALIDATE_INT);
+                    if($size===false||$size<16||$size>209715200)throw new \InvalidArgumentException('Vidéo MP4 limitée à 200 Mio');
+                    if(count(glob($dir.'/*.json')?:[])>=4||disk_free_space($dir)<$size+67108864)throw new \InvalidArgumentException('Stockage temporaire insuffisant');
+                    $id=bin2hex(random_bytes(16));$this->store($dir.'/'.$id.'.json',['size'=>$size,'owner'=>$owner]);
+                    return $this->response(['id'=>$id,'offset'=>0]);
+                }
+                $id=$request->request->get('id','');
+                if(!preg_match('/^[a-f0-9]{32}$/D',$id))throw new \InvalidArgumentException('Import inconnu');
+                $metaPath=$dir.'/'.$id.'.json';$part=$dir.'/'.$id.'.part';$meta=$this->library($metaPath);
+                if(!$meta||($meta['owner']??null)!==$owner)return $this->response(['error'=>'Import expiré ou inconnu'],404);
+                if($action==='overlay-cancel'){@unlink($part);@unlink($metaPath);return $this->response(['ok'=>true]);}
+                clearstatcache(true,$part);$offset=is_file($part)?filesize($part):0;
+                $position=filter_var($request->request->get('offset'),FILTER_VALIDATE_INT);
+                if($position!==$offset)return $this->response(['error'=>'Position incorrecte','offset'=>$offset],409);
+                $chunk=$request->files->get('chunk');
+                if(!$chunk instanceof \Symfony\Component\HttpFoundation\File\UploadedFile||!$chunk->isValid()||$chunk->getSize()<1||$chunk->getSize()>524288)throw new \InvalidArgumentException('Bloc invalide');
+                $data=file_get_contents($chunk->getPathname());
+                if($data===false||$offset+strlen($data)>$meta['size']||($offset===0&&!$this->mediaHeader($data,'mp4')))throw new \InvalidArgumentException('Bloc MP4 invalide');
+                $handle=fopen($part,'c+b');if(!$handle)throw new \RuntimeException('Écriture impossible');
+                try{if(fseek($handle,$offset)!==0||fwrite($handle,$data)!==strlen($data)||!fflush($handle)){ftruncate($handle,$offset);throw new \RuntimeException('Écriture incomplète');}}finally{fclose($handle);}
+                chmod($part,0600);touch($metaPath);
+                return $this->response(['offset'=>$offset+strlen($data)]);
+            }
             if($action==='branding'){
                 $name=trim($request->request->get('name',''));
                 $ticker=trim($request->request->get('ticker',''));
@@ -458,6 +489,15 @@ final class RegieController
                         $mime=(new \finfo(FILEINFO_MIME_TYPE))->file($video->getPathname());
                         if(substr($header,4,4)!=='ftyp'||$mime!=='video/mp4')throw new \InvalidArgumentException('Vidéo MP4 valide attendue');
                         $id=bin2hex(random_bytes(16)).'.mp4';$video->move($dir,$id);chmod($dir.'/'.$id,0600);$new[]=$id;$next['analogVideo']=$id;
+                    }
+                    $staged=$request->request->get('analogUpload','');
+                    if($staged!==''){
+                        if(!preg_match('/^[a-f0-9]{32}$/D',$staged)||$video)throw new \InvalidArgumentException('Import vidéo invalide');
+                        $metaPath=$var.'/overlay-uploads/'.$staged.'.json';$part=$var.'/overlay-uploads/'.$staged.'.part';$meta=$this->library($metaPath);
+                        if(!$meta||($meta['owner']??null)!==$user['username']||!is_file($part)||filesize($part)!==$meta['size']||$meta['size']>209715200)throw new \InvalidArgumentException('Import vidéo incomplet');
+                        if((new \finfo(FILEINFO_MIME_TYPE))->file($part)!=='video/mp4')throw new \InvalidArgumentException('Vidéo MP4 valide attendue');
+                        $id=bin2hex(random_bytes(16)).'.mp4';if(!rename($part,$dir.'/'.$id))throw new \RuntimeException('Stockage vidéo indisponible');
+                        chmod($dir.'/'.$id,0600);$new[]=$id;$next['analogVideo']=$id;@unlink($metaPath);
                     }
                     if(!$next['analogVideo'])$next['analogEnabled']=false;
                     $this->store($var.'/branding.json',$next);
