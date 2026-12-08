@@ -53,7 +53,7 @@ chmod 711 "$release"
 if [[ -d "$root/shared/media" ]]; then
   cat > "$root/shared/media/.htaccess" <<'MEDIA_RULES'
 Options -Indexes
-<FilesMatch "^(?![a-zA-Z0-9_-]+\\.(webm|mp4|mkv|mp3|wav|flac|ogg)$).+">
+<FilesMatch "^(?![a-zA-Z0-9_-]+\\.(webm|mp4|mkv|avi|mp3|wav|flac|ogg)$).+">
     Require all denied
 </FilesMatch>
 MEDIA_RULES
