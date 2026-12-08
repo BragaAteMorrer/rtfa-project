@@ -30,11 +30,12 @@ function previewRender(force=false){
  if(previewRunning)previewTime=previewBase+performance.now()-previewAnchor;
  const simulation=studioSimulation?.day===localInput(new Date(previewTime)).slice(0,10)?studioSimulation.entries:null;
  const e=previewResolve(previewTime,simulation,entries,trafficDraft,media);
+ const next=(simulation||entries).filter(x=>Date.parse(x.start)>previewTime).sort((a,b)=>Date.parse(a.start)-Date.parse(b.start))[0];
  previewEntry=e;
  if(document.activeElement!==$('draftTime'))$('draftTime').value=localInput(new Date(previewTime));
  $('draftStatus').textContent=clockFmt.format(new Date(previewTime))+' · '+(e?.title||'Mire')+(e?.file==='@missing'?' — média à associer':'');
  previewUpdateHead();
- draftFrame.contentWindow?.postMessage({type:'rtfa-draft-render',time:previewTime/1000,running:previewRunning,program:previewProgram(e,media,studioSettings()),missing:e?.file==='@missing',branding:previewBrand},location.origin);
+ draftFrame.contentWindow?.postMessage({type:'rtfa-draft-render',time:previewTime/1000,running:previewRunning,program:previewProgram(e,media,studioSettings()),missing:e?.file==='@missing',next:previewProgram(next,media,studioSettings()),branding:previewBrand},location.origin);
 }
 function previewBoundary(direction){
  const t=previewTime??Date.now(),points=[...new Set([...(studioSimulation?.entries||entries),...trafficDraft].flatMap(e=>[Date.parse(e.start),Date.parse(e.start)+e.duration*1000]))].sort((a,b)=>a-b);
