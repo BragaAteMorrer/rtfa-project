@@ -1,7 +1,7 @@
 'use strict';
 const broadcastLabels={unprepared:'Aucune fenêtre HLS préparée',stale:'Conducteur modifié — nouvelle préparation nécessaire',suspended:'Flux suspendu par une intervention antenne',scheduled:'Fenêtre prête — en attente de son heure de début',expired:'Fenêtre terminée',warming:'Initialisation de la playlist',ready:'Fenêtre HLS active'};
 async function broadcastRefresh(){
- try{const d=await api('broadcast-status');$('broadcastState').textContent=broadcastLabels[d.state]||'État inconnu';$('broadcastWindow').textContent=d.start?dateFmt.format(new Date(d.start*1000))+' → '+dateFmt.format(new Date(d.end*1000))+' · '+d.segments+' segments':'';}
+ try{const d=await api('broadcast-status');$('broadcastState').textContent=broadcastLabels[d.state]||'État inconnu';$('broadcastWindow').textContent=d.start?dateFmt.format(new Date(d.start*1000))+' → '+dateFmt.format(new Date(d.end*1000))+' · '+d.segments+' segments':'';const info=$('broadcastCoverage');if(info){const left=Math.floor(d.remainingSeconds||0);info.textContent='Couverture restante : '+Math.floor(left/60)+' min '+left%60+' s. '+(d.queued?'Relève préparée : '+dateFmt.format(new Date(d.queued.readyAt*1000))+(d.gapSeconds>0?' · interruption prévue de '+Math.ceil(d.gapSeconds)+' s':' · couverture chevauchante'):'Aucune relève préparée.');}}
  catch(e){$('broadcastState').textContent=e.message;}
 }
 $('broadcastRefresh').onclick=broadcastRefresh;
