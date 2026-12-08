@@ -52,3 +52,10 @@ const markedResult=compile(slots,config,markedMedia).entries.filter(e=>e.file===
 assert.equal(markedResult[0].duration,420);
 assert.equal(markedResult.reduce((n,e)=>n+e.duration,0),1440);
 assert.ok(markedResult.slice(1).every(e=>[420,1100].includes(e.offset)));
+
+const opening79={file:'opening79.mp4',title:'Ouverture antenne',duration:79};
+const linkedOpening=compile(slots.map(s=>s.type==='opening'?{...s,file:opening79.file}:s),config,[...media,opening79]).entries;
+assert.equal(linkedOpening[0].file,opening79.file);
+assert.equal(linkedOpening[0].duration,79);
+assert.equal(linkedOpening[0].start,'2026-12-07T16:57:26.000Z');
+assert.equal(linkedOpening[1].start,'2026-12-07T16:58:45.000Z');
