@@ -406,7 +406,7 @@ final class RegieController
                     if(!preg_match('/^#[0-9a-fA-F]{6}$/D',$value))throw new \InvalidArgumentException('Couleur invalide');
                     $next[$key]=$value;
                 }
-                foreach(['guideFont'=>['serif','sans-serif','monospace'],'clockStyle'=>['classic','minimal','numbers']] as $key=>$choices){
+                foreach(['guideFont'=>['eurostile','serif','sans-serif','monospace'],'clockStyle'=>['classic','minimal','numbers']] as $key=>$choices){
                     $value=$request->request->get($key,$branding[$key]??$choices[0]);
                     if(!in_array($value,$choices,true))throw new \InvalidArgumentException('Style invalide');
                     $next[$key]=$value;
