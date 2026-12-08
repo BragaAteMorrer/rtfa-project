@@ -72,3 +72,12 @@ const firstRotation=JSON.stringify(compile(slots,config,rotationMedia).entries);
 for(let i=0;i<10;i++)assert.equal(JSON.stringify(compile(slots,config,rotationMedia).entries),firstRotation);
 assert.equal(JSON.stringify(compile(slots,config,rotationMedia.slice().reverse()).entries),firstRotation);
 console.log('Deterministic advertising rotation tests OK');
+
+const restricted=policy=>rotationMedia.filter(m=>m.category!=='Publicité').concat({...media.find(m=>m.file==='ad.mp4'),adPolicy:policy});
+assert.ok(!compile(slots,config,restricted({from:'2026-12-08'})).entries.some(e=>e.file==='ad.mp4'));
+assert.ok(!compile(slots,config,restricted({until:'2026-12-06'})).entries.some(e=>e.file==='ad.mp4'));
+assert.ok(!compile(slots,config,restricted({startTime:'01:00',endTime:'02:00'})).entries.some(e=>e.file==='ad.mp4'));
+const spaced=compile(slots,config,restricted({minSpacing:86400})).entries.filter(e=>e.file==='ad.mp4');
+assert.equal(spaced.length,1);
+assert.ok(compile(slots,config,restricted({startTime:'18:00',endTime:'01:00'})).entries.some(e=>e.file==='ad.mp4'));
+console.log('Advertising schedule rules OK');
