@@ -417,6 +417,14 @@ final class RegieController
                     $next[$key]=$value;
                 }
                 $next+=['mireAudio'=>$audioMode,'mireRadio'=>$radio,'mireFrequency'=>$frequency,'mireVolume'=>$volume];
+                $next['analogVideo']=$branding['analogVideo']??null;
+                $next['analogEnabled']=$request->request->get('analogEnabled',($branding['analogEnabled']??false)?'1':'0')==='1';
+                $opacity=filter_var($request->request->get('analogOpacity',(string)($branding['analogOpacity']??15)),FILTER_VALIDATE_INT);
+                $blend=$request->request->get('analogBlend',$branding['analogBlend']??'screen');
+                $targets=explode(',',$request->request->get('analogTargets',implode(',',$branding['analogTargets']??['video','news','ads','generics','clock','guide','mire'])));
+                $targets=array_values(array_unique(array_filter($targets,fn($v)=>$v!=='')));
+                if($opacity===false||$opacity<0||$opacity>100||!in_array($blend,['screen','normal','overlay','multiply'],true)||array_diff($targets,['video','news','ads','generics','clock','guide','mire']))throw new \InvalidArgumentException('Effet analogique invalide');
+                $next+=['analogOpacity'=>$opacity,'analogBlend'=>$blend,'analogTargets'=>$targets];
                 $dir=$var.'/identity';
                 if(!is_dir($dir)&&!mkdir($dir,0700,true)&&!is_dir($dir))throw new \RuntimeException('Stockage indisponible');
                 $new=[];
@@ -442,11 +450,21 @@ final class RegieController
                         if(!$ext)throw new \InvalidArgumentException('Audio MP3, WAV ou OGG attendu');
                         $id=bin2hex(random_bytes(16)).'.'.$ext;$audio->move($dir,$id);chmod($dir.'/'.$id,0600);$new[]=$id;$next['guideAudio']=$id;
                     }
+                    if($request->request->get('remove_analogVideo')==='1')$next['analogVideo']=null;
+                    $video=$request->files->get('analogVideo');
+                    if($video){
+                        if(!$video instanceof \Symfony\Component\HttpFoundation\File\UploadedFile||!$video->isValid()||$video->getSize()>52428800||$video->getSize()<12)throw new \InvalidArgumentException('Vidéo MP4 limitée à 50 Mio');
+                        $header=file_get_contents($video->getPathname(),false,null,0,12);
+                        $mime=(new \finfo(FILEINFO_MIME_TYPE))->file($video->getPathname());
+                        if(substr($header,4,4)!=='ftyp'||$mime!=='video/mp4')throw new \InvalidArgumentException('Vidéo MP4 valide attendue');
+                        $id=bin2hex(random_bytes(16)).'.mp4';$video->move($dir,$id);chmod($dir.'/'.$id,0600);$new[]=$id;$next['analogVideo']=$id;
+                    }
+                    if(!$next['analogVideo'])$next['analogEnabled']=false;
                     $this->store($var.'/branding.json',$next);
                 }catch(\Throwable $e){foreach($new as $id)@unlink($dir.'/'.$id);throw $e;}
-                foreach(['logoImage','mireImage','guideAudio','guideBackground','clockBackground'] as $field){
+                foreach(['logoImage','mireImage','guideAudio','guideBackground','clockBackground','analogVideo'] as $field){
                     $old=$branding[$field]??null;
-                    if(is_string($old)&&$old!==$next[$field]&&preg_match('/^[a-f0-9]{32}\.(png|jpg|webp|mp3|wav|ogg)$/D',$old)&&!in_array($old,[$next['logoImage'],$next['mireImage'],$next['guideAudio'],$next['guideBackground'],$next['clockBackground']],true))@unlink($dir.'/'.$old);
+                    if(is_string($old)&&$old!==$next[$field]&&preg_match('/^[a-f0-9]{32}\.(png|jpg|webp|mp3|wav|ogg|mp4)$/D',$old)&&!in_array($old,[$next['logoImage'],$next['mireImage'],$next['guideAudio'],$next['guideBackground'],$next['clockBackground'],$next['analogVideo']],true))@unlink($dir.'/'.$old);
                 }
                 $record('HABILLAGE','Paramètres publiés');
                 return $this->response(['ok'=>true]);
