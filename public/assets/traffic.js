@@ -114,7 +114,7 @@ function trafficCompile(slots,settings,catalog,partial=false){
  for(const [key,m] of [['adIntro',intro],['adOutro',outro]])if(settings[key]&&(!m||m.category!=='Jingle'||!Number.isFinite(Number(m.duration))||m.duration<1))throw Error('Jingle publicitaire invalide : '+key);
  const ads=catalog.filter(m=>['Publicité','Autopromotion','Sponsoring','Bande-annonce','Interlude'].includes(m.category)&&Number.isFinite(Number(m.duration))&&Math.floor(m.duration)>=1);
  let screens=0,adSeconds=0;
- let lastAd='';
+ let lastAd='';const adUsage=new Map();if(typeof airlogRows!=='undefined')for(const row of airlogRows){if(row.file&&row.lastSeen>=Date.now()/1000-7*86400)adUsage.set(row.file,(adUsage.get(row.file)||0)+1);}
  function add(m,title,start,len,offset=0,hideLogo=false){
   if(len<=0)return;
   if(!m||offset+len>m.duration+0.001)throw Error('Durée média insuffisante : '+title);
@@ -129,7 +129,7 @@ function trafficCompile(slots,settings,catalog,partial=false){
   while(remaining>=1){
    const fit=ads.filter(m=>Math.floor(m.duration)<=remaining&&!chosen.includes(m));if(!fit.length)break;
    const unique=fit.filter(m=>m.file!==lastAd),pool=unique.length?unique:fit;
-   const m=pool[Math.floor(Math.random()*pool.length)];chosen.push(m);remaining-=Math.floor(m.duration);lastAd=m.file;
+   const least=Math.min(...pool.map(m=>adUsage.get(m.file)||0));const balanced=pool.filter(m=>(adUsage.get(m.file)||0)===least);const m=balanced[Math.floor(Math.random()*balanced.length)];adUsage.set(m.file,(adUsage.get(m.file)||0)+1);chosen.push(m);remaining-=Math.floor(m.duration);lastAd=m.file;
   }
   if(!chosen.length)return 0;
   const sequence=[intro,...chosen,outro].filter(Boolean),gaps=sequence.length-1;
