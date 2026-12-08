@@ -39,3 +39,5 @@
 .mediaWaveform{width:100%;height:auto;max-height:120px;cursor:crosshair;border:1px solid var(--line);border-radius:4px}
 
 .timelineCanvas{min-width:0}.timelineViewport{width:100%;max-width:100%;min-width:0}.timelineToolbar{gap:5px}.studioWorkspace{min-width:0}.studioMediaItem{white-space:normal;overflow-wrap:anywhere}.planningSlot.selected{outline:2px solid #fff;z-index:3}.playoutInspector select{width:100%;min-width:0}.playoutInspector p{font-size:12px;overflow-wrap:anywhere}@media(max-width:900px){.studioWorkspace{grid-template-columns:minmax(140px,1fr) minmax(0,2fr)}.playoutInspector{grid-column:1/-1}}@media(max-width:550px){.studioWorkspace{grid-template-columns:1fr}.studioBin #studioMediaList{max-height:180px}}
+
+.timelineEditBlock.unlinked{background:repeating-linear-gradient(135deg,#594629 0 7px,#40351f 7px 14px);border:1px dashed #d6b66e}
