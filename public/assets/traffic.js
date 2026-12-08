@@ -161,7 +161,10 @@ function trafficCompile(slots,settings,catalog){
   while(remaining>0){
    const canBreak=settings.breakEvery&&settings.adMax&&ads.length&&!isJT(slot)&&!replacement&&norm(slot.category)!=='information';
    const minAd=ads.length?Math.min(...ads.map(m=>Math.floor(m.duration)))+(intro?Math.floor(intro.duration):0)+(outro?Math.floor(outro.duration):0):Infinity;
-   const len=canBreak&&Math.min(settings.adMax,end-cursor-remaining)>=minAd?Math.min(remaining,settings.breakEvery):remaining;
+   const marked=Array.isArray(m.markers)&&m.markers.length>0;
+   const nextMark=marked?m.markers.filter(n=>Number.isInteger(n)&&n>offset&&n<content).sort((a,b)=>a-b)[0]:null;
+   const cut=marked?(nextMark==null?remaining:nextMark-offset):Math.min(remaining,settings.breakEvery||remaining);
+   const len=canBreak&&Math.min(settings.adMax,end-cursor-remaining)>=minAd?Math.min(remaining,cut):remaining;
    add(m,slot.title,cursor,len,offset);cursor+=len;offset+=len;remaining-=len;
    if(remaining&&canBreak){const budget=Math.min(settings.adMax,end-cursor-remaining);cursor+=fill(cursor,Math.max(0,budget));}
   }
