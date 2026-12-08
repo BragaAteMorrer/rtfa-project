@@ -1,0 +1,361 @@
+{
+  "source": "Grille_TV_MilitaryRP(3).xlsx — 04 Conducteur",
+  "effectiveFrom": "2026-12-18",
+  "common": [
+    [
+      "17:45",
+      15,
+      "TV-0215",
+      "Ouverture / Fermeture",
+      "Ouverture d’antenne — à fournir",
+      "opening"
+    ],
+    [
+      "18:00",
+      15,
+      "TV-0207",
+      "Information",
+      "Le Journal de 18h",
+      "program"
+    ],
+    [
+      "20:00",
+      15,
+      "TV-0208",
+      "Information",
+      "Le Grand Journal de 20h00",
+      "program"
+    ],
+    [
+      "23:00",
+      15,
+      "TV-0209",
+      "Information",
+      "Le Journal de la nuit — 23h00",
+      "program"
+    ]
+  ],
+  "monSat": [
+    [
+      "19:30",
+      30,
+      "TV-0001",
+      "Film / Série",
+      "Nicky Larson",
+      "program"
+    ],
+    [
+      "23:15",
+      30,
+      "TV-0217",
+      "Rediffusion",
+      "Rediffusion — à sélectionner",
+      "program"
+    ],
+    [
+      "23:45",
+      15,
+      "TV-0216",
+      "Ouverture / Fermeture",
+      "Fermeture d’antenne — à fournir",
+      "closing"
+    ]
+  ],
+  "days": [
+    [
+      [
+        "18:30",
+        45,
+        "TV-0079",
+        "Culture / Musique",
+        "Jukebox"
+      ],
+      [
+        "19:15",
+        15,
+        "TV-0201",
+        "Magazine militaire",
+        "Dans les rangs"
+      ],
+      [
+        "20:15",
+        30,
+        "TV-0148",
+        "Jeux télévisés",
+        "Questions pour un champion"
+      ],
+      [
+        "20:45",
+        15,
+        "TV-0079",
+        "Culture / Musique",
+        "Jukebox"
+      ],
+      [
+        "21:00",
+        75,
+        "TV-0002",
+        "Film / Série",
+        "Papa Schultz"
+      ],
+      [
+        "22:15",
+        45,
+        "TV-0081",
+        "Culture / Musique",
+        "Génération 80 / 90 / 2000"
+      ]
+    ],
+    [
+      [
+        "18:30",
+        45,
+        "TV-0005",
+        "Documentaire",
+        "Documentaire armée française"
+      ],
+      [
+        "19:15",
+        15,
+        "TV-0167",
+        "Magazine militaire",
+        "Reportages ECPAD / ImagesDéfense"
+      ],
+      [
+        "20:15",
+        30,
+        "TV-0149",
+        "Jeux télévisés",
+        "Le Juste Prix"
+      ],
+      [
+        "20:45",
+        15,
+        "TV-0079",
+        "Culture / Musique",
+        "Jukebox"
+      ],
+      [
+        "21:00",
+        75,
+        "TV-0003",
+        "Film / Série",
+        "Inspecteur Derrick"
+      ],
+      [
+        "22:15",
+        45,
+        "TV-0079",
+        "Culture / Musique",
+        "Jukebox"
+      ]
+    ],
+    [
+      [
+        "18:30",
+        45,
+        "TV-0084",
+        "Culture / Musique",
+        "C'est pas sorcier"
+      ],
+      [
+        "19:15",
+        15,
+        "TV-0202",
+        "Magazine militaire",
+        "Portrait de soldat"
+      ],
+      [
+        "20:15",
+        30,
+        "TV-0151",
+        "Jeux télévisés",
+        "Le Millionnaire"
+      ],
+      [
+        "20:45",
+        15,
+        "TV-0079",
+        "Culture / Musique",
+        "Jukebox"
+      ],
+      [
+        "21:00",
+        120,
+        "TV-0004",
+        "Sport",
+        "Sport — à définir"
+      ]
+    ],
+    [
+      [
+        "18:30",
+        45,
+        "TV-0005",
+        "Documentaire",
+        "Documentaire armée française"
+      ],
+      [
+        "19:15",
+        15,
+        "TV-0203",
+        "Magazine militaire",
+        "Reportage au front"
+      ],
+      [
+        "20:15",
+        30,
+        "TV-0152",
+        "Jeux télévisés",
+        "Tout le monde veut prendre sa place"
+      ],
+      [
+        "20:45",
+        15,
+        "TV-0079",
+        "Culture / Musique",
+        "Jukebox"
+      ],
+      [
+        "21:00",
+        75,
+        "TV-0005",
+        "Documentaire",
+        "Documentaire armée française"
+      ],
+      [
+        "22:15",
+        45,
+        "TV-0088",
+        "Culture / Musique",
+        "Concerts des musiques militaires"
+      ]
+    ],
+    [
+      [
+        "18:30",
+        45,
+        "TV-0078",
+        "Culture / Musique",
+        "Le Hit du Régiment"
+      ],
+      [
+        "19:15",
+        15,
+        "TV-0206",
+        "Magazine militaire",
+        "La Vie en caserne"
+      ],
+      [
+        "20:15",
+        30,
+        "TV-0155",
+        "Jeux télévisés",
+        "Questions pour un soldat"
+      ],
+      [
+        "20:45",
+        15,
+        "TV-0079",
+        "Culture / Musique",
+        "Jukebox"
+      ],
+      [
+        "21:00",
+        75,
+        "TV-0006",
+        "Film / Série",
+        "Cinéma — Comédie"
+      ],
+      [
+        "22:15",
+        45,
+        "TV-0082",
+        "Culture / Musique",
+        "Fréquence de nuit"
+      ]
+    ],
+    [
+      [
+        "18:30",
+        45,
+        "TV-0081",
+        "Culture / Musique",
+        "Génération 80 / 90 / 2000"
+      ],
+      [
+        "19:15",
+        15,
+        "TV-0204",
+        "Magazine militaire",
+        "Parole au commandement"
+      ],
+      [
+        "20:15",
+        45,
+        "TV-0079",
+        "Culture / Musique",
+        "Jukebox"
+      ],
+      [
+        "21:00",
+        75,
+        "TV-0007",
+        "Film / Série",
+        "Cinéma — Action / Militaire"
+      ],
+      [
+        "22:15",
+        45,
+        "TV-0082",
+        "Culture / Musique",
+        "Fréquence de nuit"
+      ]
+    ],
+    [
+      [
+        "18:30",
+        30,
+        "TV-0156",
+        "Divertissement",
+        "Les Inconnus – La Télé des Inconnus"
+      ],
+      [
+        "19:00",
+        60,
+        "TV-0005",
+        "Documentaire",
+        "Documentaire armée française"
+      ],
+      [
+        "20:15",
+        45,
+        "TV-0079",
+        "Culture / Musique",
+        "Jukebox"
+      ],
+      [
+        "21:00",
+        75,
+        "TV-0008",
+        "Film / Série",
+        "Cinéma — Classiques / Histoire"
+      ],
+      [
+        "22:15",
+        45,
+        "TV-0092",
+        "Culture / Musique",
+        "Variétés françaises"
+      ],
+      [
+        "23:15",
+        15,
+        "TV-0216",
+        "Ouverture / Fermeture",
+        "Fermeture d’antenne — à fournir",
+        "closing"
+      ]
+    ]
+  ]
+}
