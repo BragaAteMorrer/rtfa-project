@@ -1,1 +1,1 @@
-RTFA — Playout Studio calcul interactif automatique
+RTFA — espace de montage redimensionnable, mode concentration et timeline compacte
