@@ -1,1 +1,1 @@
-RTFA — correction de l’initialisation de la régie
+RTFA — correction import habillage 503, favicon et cache Eurostile
