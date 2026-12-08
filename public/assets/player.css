@@ -19,3 +19,5 @@
 #analogOverlay{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;mix-blend-mode:screen;z-index:3;opacity:.15}#screenSound,#activate{z-index:5}
 
 #screen.blue-screen{background:#0000ff!important}#screen.blue-screen #logo,#screen.blue-screen #logoImage,#screen.blue-screen #ticker,#screen.blue-screen #analogOverlay{display:none!important}
+
+.playback-deck{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}.playback-deck.audio-only{opacity:0!important}
