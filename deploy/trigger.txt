@@ -1,1 +1,1 @@
-RTFA — simulation partielle, génériques récurrents, Eurostile standard
+RTFA — correction de l’initialisation de la régie
