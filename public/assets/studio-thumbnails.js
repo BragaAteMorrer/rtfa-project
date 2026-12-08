@@ -37,3 +37,19 @@ function thumbDecode(file){return new Promise(resolve=>{
  v.onseeked=()=>{try{if(!v.videoWidth||!v.videoHeight)return finish(null);const c=document.createElement('canvas');c.width=160;c.height=90;const x=c.getContext('2d');x.fillStyle='#10151d';x.fillRect(0,0,160,90);const scale=Math.min(160/v.videoWidth,90/v.videoHeight),w=v.videoWidth*scale,h=v.videoHeight*scale;x.drawImage(v,(160-w)/2,(90-h)/2,w,h);finish(c.toDataURL('image/jpeg',.65));}catch{finish(null);}};
  v.src='/media/'+file;
 });}
+
+function timelineMediaDecorate(block,entry,source,clipStart,clipEnd){
+ if(!source||!Number.isFinite(Number(source.duration))||source.duration<=0||clipEnd<=clipStart)return;
+ const from=(entry.offset||0)+(clipStart-Date.parse(entry.start))/1000,to=from+(clipEnd-clipStart)/1000;
+ const layer=document.createElement('span');layer.className='timelineMediaLayer';layer.setAttribute('aria-hidden','true');
+ if(/\.(mp4|webm|mkv)$/i.test(source.file)){const thumb=document.createElement('span');thumb.className='timelineThumb';thumb.dataset.file=source.file;layer.append(thumb);thumbObserver.observe(thumb);}
+ const wave=source.probe?.quality?.waveform;
+ if(Array.isArray(wave)&&wave.length){
+  const canvas=document.createElement('canvas');canvas.className='timelineWave';canvas.width=240;canvas.height=28;
+  const x=canvas.getContext('2d');x.fillStyle='#b9def0';
+  for(let i=0;i<240;i++){const a=from+(to-from)*i/240,b=from+(to-from)*(i+1)/240;const lo=Math.max(0,Math.floor(a/source.duration*wave.length)),hi=Math.min(wave.length,Math.max(lo+1,Math.ceil(b/source.duration*wave.length)));let peak=0;for(let j=lo;j<hi;j++)peak=Math.max(peak,Number(wave[j])||0);const h=Math.max(1,Math.min(28,peak*28));x.fillRect(i,(28-h)/2,1,h);}
+  layer.append(canvas);
+ }
+ for(const n of source.markers||[]){if(n<from||n>=to)continue;const mark=document.createElement('i');mark.className='timelineCutMarker';mark.style.left=(n-from)/(to-from)*100+'%';layer.append(mark);}
+ const label=document.createElement('span');label.className='timelineClipLabel';label.textContent=entry.title;block.replaceChildren(layer,label);
+}
