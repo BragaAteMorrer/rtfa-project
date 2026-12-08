@@ -18,6 +18,11 @@ final class BroadcastController
             if(($mode['mode']??'auto')==='mire'||(($mode['mode']??'auto')==='manual'&&($mode['program']['end']??0)>microtime(true)))return new Response("#EXTM3U\n# RTFA: intervention antenne, flux HLS suspendu\n",503,$headers);
             $hash=is_file($schedule)?hash_file('sha256',$schedule):hash('sha256','[]');
             if(($data['scheduleHash']??null)!==$hash)return new Response("#EXTM3U\n# RTFA: conducteur modifié, préparation HLS requise\n",503,$headers);
+            $nextFile=$root.'/var/broadcast-next.json';
+            if(is_file($nextFile)){
+                $next=json_decode(file_get_contents($nextFile),true,512,JSON_THROW_ON_ERROR);
+                if(($next['scheduleHash']??null)===$hash&&is_int($next['start']??null)&&$next['start']>$data['start']&&is_array($next['durations']??null)&&count($next['durations'])>=3&&microtime(true)>=$next['start']+array_sum(array_slice($next['durations'],0,3))&&microtime(true)<$next['start']+array_sum($next['durations']))$data=$next;
+            }
             $breaks=$data['discontinuities']??[];
             if(!is_array($breaks)||!array_is_list($breaks))throw new \RuntimeException('Index invalide');
             $start=$data['start']??null;$durations=$data['durations']??null;$id=$data['id']??null;
