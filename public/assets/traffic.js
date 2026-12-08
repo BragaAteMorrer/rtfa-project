@@ -100,8 +100,8 @@ $('trafficRead').onclick=()=>run(async()=>{
  const form=new FormData();form.set('table',file);form.set('sheet',$('trafficSheet').value);
  const d=await api('traffic-import',{method:'POST',body:form});importedRows=d.rows;trafficDraft=[];trafficRender();if(!militaryImport(importedRows))trafficMapping();if(trafficDraft.length){timelineDay=localInput(new Date(trafficDraft[0].start)).slice(0,10);studioAssociate();}
 });
-function trafficCompile(slots,settings,catalog){
- const byFile=new Map(catalog.map(m=>[m.file,m])),out=[],notes=[];
+function trafficCompile(slots,settings,catalog,partial=false){
+ const byFile=new Map(catalog.map(m=>[m.file,m])),out=[],notes=[],missing=[];
  if(!Number.isInteger(settings.fade)||settings.fade<0||settings.fade>5||!Number.isInteger(settings.breakEvery)||settings.breakEvery<0||settings.breakEvery>10800||!Number.isInteger(settings.adMax)||settings.adMax<0||settings.adMax>600)throw Error('Paramètres de calcul invalides');
  const isJT=s=>norm(s.category)==='jt'||/\b(journal|jt)\b/.test(norm(s.title));
  const dayOf=s=>localInput(new Date(s.start)).slice(0,10);
@@ -147,14 +147,15 @@ function trafficCompile(slots,settings,catalog){
    const lines=sorted.filter(s=>dayOf(s)===day&&s.type!=='closing').map(s=>({title:s.title,time:localInput(new Date(s.start)).slice(11,16)}));
    const guideStart=start-guideLength-clockReserve;
    const openingSlot=slots.find(s=>s.type==='opening'&&dayOf(s)===day);const dayOpening=byFile.get(openingSlot?.file)||opening;
-   if(dayOpening){const len=Math.floor(dayOpening.duration);add(dayOpening,dayOpening.title,guideStart-len,len,0,true);}
+   if(dayOpening){const len=Math.floor(dayOpening.duration);add(dayOpening,dayOpening.title,guideStart-len,len,0,true);}else if(partial&&openingSlot){missing.push(openingSlot.title);}
+
    out.push({file:'@guide',title:'Au programme aujourd’hui',start:new Date(guideStart*1000).toISOString(),duration:guideLength,lines});
   }
   const special=slot.type==='opening'?opening:slot.type==='closing'?(byFile.get(slot.file)||closing):null;
   if(special){const len=Math.floor(special.duration);if(len>slot.duration)throw Error('Générique trop long : '+slot.title);if(slot.type==='opening'){add(special,special.title,start,len,0,true);gap(start+len,end);}else{gap(start,end-len);add(special,special.title,end-len,len,0,true);}continue;}
   const linked=typeof catalogue!=='undefined'?catalogue.find(x=>x.id===slot.catalogId&&['confirme','confirmes','autorise','autorises','acquis'].includes(norm(x.rights)))?.file:null;
   const selected=slot.file||linked;
-  const m=byFile.get(selected)||fallback;if(!m)throw Error('Aucun média pour '+slot.title+' — associer un média sur la timeline ou choisir un remplacement');
+  const m=byFile.get(selected)||fallback;if(!m&&partial){missing.push(slot.title);out.push({file:'@missing',title:slot.title,start:new Date(start*1000).toISOString(),duration:end-start});continue;}if(!m)throw Error('Aucun média pour '+slot.title+' — associer un média sur la timeline ou choisir un remplacement');
   const replacement=!byFile.has(selected);if(replacement)notes.push('Remplacement : '+slot.title);
   const content=Math.floor(m.duration);if(content<1)throw Error('Durée manquante : '+slot.title);
   if(!replacement&&content>end-start)throw Error('Programme trop long : '+slot.title+' — réserver '+clockReserve+' s avant le prochain JT, sans couper le programme.');
@@ -185,7 +186,7 @@ function trafficCompile(slots,settings,catalog){
  }
  out.sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));
  for(let i=1;i<out.length;i++)if(Date.parse(out[i].start)<Date.parse(out[i-1].start)+out[i-1].duration*1000)throw Error('Générique ou publicité en conflit avec un horaire fixe');
- return {entries:out,notes,screens,adSeconds};
+ return {entries:out,notes,screens,adSeconds,missing};
 }
 $('trafficGenerate').onclick=()=>run(async()=>{
  if(editing)throw Error('Terminer la modification en cours');
