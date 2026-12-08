@@ -1,1 +1,1 @@
-RTFA — Playout Studio fit-to-day, direct media linking, opening timing
+RTFA — simulation partielle, génériques récurrents, Eurostile standard
