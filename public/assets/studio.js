@@ -58,7 +58,7 @@ function studioSimulateDay(){
  const slots=trafficDraft.filter(s=>localInput(new Date(s.start)).slice(0,10)===day);
  if(!slots.length)throw Error('Aucun créneau pour cette journée');
  const result=trafficCompile(slots,studioSettings(),media,true);
- studioSimulation={day,entries:result.entries};previewPause();renderInteractiveTimeline();previewSeek(Date.parse(result.entries[0].start));
+ previewPause();studioSimulation={day,entries:result.entries};renderInteractiveTimeline();previewSeek(Date.parse(result.entries[0].start));
  notify('Simulation hors antenne : '+result.missing.length+' médias manquants · '+result.screens+' écrans publicitaires');
 }
 function studioReuseGeneric(slot){
