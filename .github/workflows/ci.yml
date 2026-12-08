@@ -18,6 +18,8 @@ jobs:
       - run: find src config public tests -name '*.php' -print0 | xargs -0 -n1 php -l
       - run: find public/assets -name '*.js' -print0 | xargs -0 -n1 node --check
       - run: php tests/schedule.php
+      - run: php tests/airlog.php
+      - run: node tests/traffic-episodes.cjs
       - run: php tests/planning.php
       - run: php tests/media-analysis.php
       - run: php tests/weekly-grid.php
@@ -31,6 +33,8 @@ jobs:
       - run: node tests/music.cjs
       - run: bash tests/http-smoke.sh
 
-      - run: sudo apt-get -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=2 update && sudo apt-get -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=2 install -y --no-install-recommends ffmpeg
+      - name: Install FFmpeg for broadcast tests
+        timeout-minutes: 4
+        run: sudo apt-get -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=2 update && sudo apt-get -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=2 install -y --no-install-recommends ffmpeg
       - run: python3 -m pip install Pillow tzdata
       - run: python3 tests/broadcast-smoke.py
