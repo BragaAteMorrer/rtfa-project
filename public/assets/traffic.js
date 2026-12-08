@@ -114,7 +114,7 @@ function trafficCompile(slots,settings,catalog,partial=false){
  for(const [key,m] of [['adIntro',intro],['adOutro',outro]])if(settings[key]&&(!m||m.category!=='Jingle'||!Number.isFinite(Number(m.duration))||m.duration<1))throw Error('Jingle publicitaire invalide : '+key);
  const ads=catalog.filter(m=>m.adEnabled!==false&&['Publicité','Autopromotion','Sponsoring','Bande-annonce','Interlude'].includes(m.category)&&Number.isFinite(Number(m.duration))&&Math.floor(m.duration)>=1);
  let screens=0,adSeconds=0;
- let lastAd='';const adUsage=new Map();if(typeof airlogRows!=='undefined')for(const row of airlogRows){if(row.file&&row.lastSeen>=Date.now()/1000-7*86400)adUsage.set(row.file,(adUsage.get(row.file)||0)+1);}
+ let lastAd='';const lastPlanned=new Map(),adUsage=new Map();if(typeof airlogRows!=='undefined')for(const row of airlogRows){if(row.file&&row.lastSeen>=Date.now()/1000-7*86400)adUsage.set(row.file,(adUsage.get(row.file)||0)+1);}
  function add(m,title,start,len,offset=0,hideLogo=false){
   if(len<=0)return;
   if(!m||offset+len>m.duration+0.001)throw Error('Durée média insuffisante : '+title);
@@ -122,18 +122,27 @@ function trafficCompile(slots,settings,catalog,partial=false){
   if(hideLogo)e.hideLogo=true;if(offset)e.offset=offset;if(settings.fade)e.fade=Math.min(settings.fade,Math.floor(len/2));
   out.push(e);
  }
+ function eligible(m,start,budget){
+  const p=m.adPolicy||{},first=localInput(new Date(start*1000)),last=localInput(new Date((start+budget-1)*1000));
+  if(p.from&&first.slice(0,10)<p.from||p.until&&last.slice(0,10)>p.until)return false;
+  if(p.startTime&&p.endTime){
+   // Check every second of the bounded screen, including midnight and DST.
+   for(let s=0;s<budget;s++){const h=localInput(new Date((start+s)*1000)).slice(11,16);if(!(p.startTime<p.endTime?h>=p.startTime&&h<p.endTime:h>=p.startTime||h<p.endTime))return false;}
+  }
+  return !lastPlanned.has(m.file)||start-lastPlanned.get(m.file)>=(p.minSpacing||0);
+ }
  function fill(start,budget){
   budget=Math.floor(budget);
   const a=intro?Math.floor(intro.duration):0,b=outro?Math.floor(outro.duration):0;
   let remaining=budget-a-b,used=0;const chosen=[];
   while(remaining>=1){
-   const fit=ads.filter(m=>Math.floor(m.duration)<=remaining&&!chosen.some(c=>c.file===m.file));if(!fit.length)break;
+   const fit=ads.filter(m=>Math.floor(m.duration)<=remaining&&!chosen.some(c=>c.file===m.file)&&eligible(m,start,budget));if(!fit.length)break;
    const unique=fit.filter(m=>m.file!==lastAd),pool=unique.length?unique:fit;
    const score=m=>(adUsage.get(m.file)||0)/Math.max(1,Math.min(100,Number(m.adWeight)||1));const m=pool.slice().sort((a,b)=>score(a)-score(b)||(a.file<b.file?-1:a.file>b.file?1:0))[0];adUsage.set(m.file,(adUsage.get(m.file)||0)+1);chosen.push(m);remaining-=Math.floor(m.duration);lastAd=m.file;
   }
   if(!chosen.length)return 0;
   const sequence=[intro,...chosen,outro].filter(Boolean),gaps=sequence.length-1;
-  for(const [i,m] of sequence.entries()){const len=Math.floor(m.duration);add(m,m.title,start+used,len);used+=len;if(i<gaps){const blue=Math.floor(remaining/gaps)+(i<remaining%gaps?1:0);if(blue){out.push({file:'@blue',title:'Écran bleu publicitaire',start:new Date((start+used)*1000).toISOString(),duration:blue,hideLogo:true});used+=blue;}}}
+  for(const [i,m] of sequence.entries()){const len=Math.floor(m.duration);add(m,m.title,start+used,len);if(chosen.includes(m))lastPlanned.set(m.file,start+used+len);used+=len;if(i<gaps){const blue=Math.floor(remaining/gaps)+(i<remaining%gaps?1:0);if(blue){out.push({file:'@blue',title:'Écran bleu publicitaire',start:new Date((start+used)*1000).toISOString(),duration:blue,hideLogo:true});used+=blue;}}}
   if(out.length>5000)throw Error('Conducteur trop volumineux');
   screens++;adSeconds+=used;return used;
  }
