@@ -18,7 +18,8 @@ function previewRender(force=false){
  if(previewRunning)previewTime=previewBase+performance.now()-previewAnchor;
  const within=x=>Date.parse(x.start)<=previewTime&&previewTime<Date.parse(x.start)+x.duration*1000;
  const slot=trafficDraft.find(within),linked=slot&&media.find(m=>m.file===slot.file);
- const e=entries.find(within)||(slot?{...slot,file:linked&&previewTime<Date.parse(slot.start)+linked.duration*1000?linked.file:'@missing'}:null);
+ const simulation=studioSimulation?.day===localInput(new Date(previewTime)).slice(0,10)?studioSimulation.entries:null;
+ const e=(simulation||entries).find(within)||(slot?{...slot,file:linked&&previewTime<Date.parse(slot.start)+linked.duration*1000?linked.file:'@missing'}:null);
  previewEntry=e;
  if(document.activeElement!==$('draftTime'))$('draftTime').value=localInput(new Date(previewTime));
  $('draftStatus').textContent=clockFmt.format(new Date(previewTime))+' · '+(e?.title||'Mire')+(e?.file==='@missing'?' — média à associer':'');
@@ -26,7 +27,7 @@ function previewRender(force=false){
  draftFrame.contentWindow?.postMessage({type:'rtfa-draft-render',time:previewTime/1000,running:previewRunning,program:previewProgram(e,media,studioSettings()),missing:e?.file==='@missing',branding:previewBrand},location.origin);
 }
 function previewBoundary(direction){
- const t=previewTime??Date.now(),points=[...new Set([...entries,...trafficDraft].flatMap(e=>[Date.parse(e.start),Date.parse(e.start)+e.duration*1000]))].sort((a,b)=>a-b);
+ const t=previewTime??Date.now(),points=[...new Set([...(studioSimulation?.entries||entries),...trafficDraft].flatMap(e=>[Date.parse(e.start),Date.parse(e.start)+e.duration*1000]))].sort((a,b)=>a-b);
  const target=direction>0?points.find(p=>p>t+100):points.filter(p=>p<t-100).pop();
  if(target!==undefined)previewSeek(target);
 }
