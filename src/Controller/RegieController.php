@@ -453,7 +453,7 @@ final class RegieController
                     if($request->request->get('remove_analogVideo')==='1')$next['analogVideo']=null;
                     $video=$request->files->get('analogVideo');
                     if($video){
-                        if(!$video instanceof \Symfony\Component\HttpFoundation\File\UploadedFile||!$video->isValid()||$video->getSize()>52428800||$video->getSize()<12)throw new \InvalidArgumentException('Vidéo MP4 limitée à 50 Mio');
+                        if(!$video instanceof \Symfony\Component\HttpFoundation\File\UploadedFile||!$video->isValid()||$video->getSize()>209715200||$video->getSize()<12)throw new \InvalidArgumentException('Vidéo MP4 limitée à 200 Mio');
                         $header=file_get_contents($video->getPathname(),false,null,0,12);
                         $mime=(new \finfo(FILEINFO_MIME_TYPE))->file($video->getPathname());
                         if(substr($header,4,4)!=='ftyp'||$mime!=='video/mp4')throw new \InvalidArgumentException('Vidéo MP4 valide attendue');
