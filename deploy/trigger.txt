@@ -1,1 +1,1 @@
-RTFA v0.11.1-alpha — moniteur commun antenne et brouillon
+RTFA v0.11.2-alpha — timeline avancée, Eurostile, miniatures et récupération locale
