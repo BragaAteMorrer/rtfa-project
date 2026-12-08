@@ -43,6 +43,7 @@ jobs:
           find src config public tests tools -name '*.php' -print0 | xargs -0 -n1 php -l
           find public/assets -name '*.js' -print0 | xargs -0 -n1 node --check
           php tests/schedule.php
+          php tests/airlog.php
           node tests/traffic.cjs
           node tests/traffic-episodes.cjs
           node tests/playout.cjs
