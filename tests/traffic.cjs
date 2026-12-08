@@ -65,3 +65,10 @@ assert.ok(partial.entries.some(e=>e.file==='@missing'&&e.title==='Missing'));
 assert.ok(partial.entries.some(e=>e.file==='@clock'));
 assert.equal(partial.missing.length,1);
 assert.throws(()=>compile(slots,{...config,fallback:''},media),/Aucun média/);
+
+// Advertising selection must be reproducible for identical inputs.
+const rotationMedia=[...media,{file:'ad-b.mp4',title:'Spot B',duration:30,category:'Publicité'},{file:'ad-c.mp4',title:'Spot C',duration:30,category:'Publicité'}];
+const firstRotation=JSON.stringify(compile(slots,config,rotationMedia).entries);
+for(let i=0;i<10;i++)assert.equal(JSON.stringify(compile(slots,config,rotationMedia).entries),firstRotation);
+assert.equal(JSON.stringify(compile(slots,config,rotationMedia.slice().reverse()).entries),firstRotation);
+console.log('Deterministic advertising rotation tests OK');
