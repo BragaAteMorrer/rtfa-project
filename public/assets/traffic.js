@@ -88,10 +88,10 @@ function trafficParse(){
 function trafficRender(){
  if(typeof renderInteractiveTimeline==='function')renderInteractiveTimeline();
  const root=$('trafficRows');root.replaceChildren();
- for(const slot of trafficDraft){
+ for(const slot of trafficDraft.filter(s=>!timelineDay||localInput(new Date(s.start)).slice(0,10)===timelineDay)){
   const row=document.createElement('div');row.className='historyRow';
   const label=document.createElement('span');label.textContent=dateFmt.format(new Date(slot.start))+' · '+slot.title+' · '+duration(slot.duration)+(slot.catalogId?' · '+slot.catalogId:'')+(slot.rights?' · Droits : '+slot.rights:'');
-  const select=document.createElement('select');select.add(new Option('Média de remplacement',''));for(const m of media)select.add(new Option(m.title,m.file));select.value=slot.file;select.onchange=()=>{slot.file=select.value;renderInteractiveTimeline();};
+  const select=document.createElement('select');select.add(new Option('Média de remplacement',''));for(const m of media)select.add(new Option(m.title,m.file));select.value=slot.file;select.onchange=()=>{try{if(select.value)studioLinkSlot(slot,media.find(m=>m.file===select.value));else{slot.file='';trafficRender();}}catch(e){select.value=slot.file;notify(e.message,true);}};
   row.append(label,select,button('Retirer',()=>{trafficDraft=trafficDraft.filter(s=>s!==slot);trafficRender();}));root.append(row);
  }
 }
@@ -146,10 +146,11 @@ function trafficCompile(slots,settings,catalog){
   if(!prev||dayOf(prev)!==day){
    const lines=sorted.filter(s=>dayOf(s)===day&&s.type!=='closing').map(s=>({title:s.title,time:localInput(new Date(s.start)).slice(11,16)}));
    const guideStart=start-guideLength-clockReserve;
-   if(opening){const len=Math.floor(opening.duration);add(opening,opening.title,guideStart-len,len,0,true);}
+   const openingSlot=slots.find(s=>s.type==='opening'&&dayOf(s)===day);const dayOpening=byFile.get(openingSlot?.file)||opening;
+   if(dayOpening){const len=Math.floor(dayOpening.duration);add(dayOpening,dayOpening.title,guideStart-len,len,0,true);}
    out.push({file:'@guide',title:'Au programme aujourd’hui',start:new Date(guideStart*1000).toISOString(),duration:guideLength,lines});
   }
-  const special=slot.type==='opening'?opening:slot.type==='closing'?closing:null;
+  const special=slot.type==='opening'?opening:slot.type==='closing'?(byFile.get(slot.file)||closing):null;
   if(special){const len=Math.floor(special.duration);if(len>slot.duration)throw Error('Générique trop long : '+slot.title);if(slot.type==='opening'){add(special,special.title,start,len,0,true);gap(start+len,end);}else{gap(start,end-len);add(special,special.title,end-len,len,0,true);}continue;}
   const linked=typeof catalogue!=='undefined'?catalogue.find(x=>x.id===slot.catalogId&&['confirme','confirmes','autorise','autorises','acquis'].includes(norm(x.rights)))?.file:null;
   const selected=slot.file||linked;
@@ -188,10 +189,11 @@ function trafficCompile(slots,settings,catalog){
 }
 $('trafficGenerate').onclick=()=>run(async()=>{
  if(editing)throw Error('Terminer la modification en cours');
- const selectedDay=$('trafficCompileDay').value;const slots=selectedDay?trafficDraft.filter(s=>localInput(new Date(s.start)).slice(0,10)===selectedDay):trafficDraft;
+ const selectedDay=$('trafficCompileDay').value||timelineDay;const slots=selectedDay?trafficDraft.filter(s=>localInput(new Date(s.start)).slice(0,10)===selectedDay):trafficDraft;
  if(!slots.length)throw Error('Aucun créneau pour cette période');
  const result=trafficCompile(slots,studioSettings(),media);
- const merged=[...entries,...result.entries].sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));
+ const selectedDates=new Set(slots.map(s=>localInput(new Date(s.start)).slice(0,10)));const existing=entries.filter(e=>selectedDates.has(localInput(new Date(e.start)).slice(0,10)));if(existing.length&&!confirm('Recalculer cette période ? '+existing.length+' éléments du brouillon seront remplacés. Les autres journées sont conservées.'))return;
+ const merged=[...entries.filter(e=>!selectedDates.has(localInput(new Date(e.start)).slice(0,10))),...result.entries].sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));
  if(merged.length>5000)throw Error('Limite de 5000 programmes');
  for(let i=1;i<merged.length;i++)if(Date.parse(merged[i].start)<Date.parse(merged[i-1].start)+merged[i-1].duration*1000)throw Error('Conflit avec le conducteur existant');
  timelineCommit(merged);$('trafficReport').textContent=result.entries.length+' éléments ajoutés · '+result.screens+' écrans publicitaires · '+duration(result.adSeconds)+' de publicité et jingles. '+result.notes.join(' · ');notify('Conducteur calculé, non publié');
