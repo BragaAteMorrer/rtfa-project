@@ -1,1 +1,1 @@
-RTFA v0.11.4 — identité analogique web et HLS
+RTFA v0.11.5-alpha — rapports FFprobe et marqueurs publicitaires
