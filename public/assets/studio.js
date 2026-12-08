@@ -7,7 +7,7 @@ function studioLoad(data){studioProjectList(data);if(!studioProfileLoaded){studi
 function studioBin(){
  const root=$('studioMediaList');root.replaceChildren();const q=norm($('studioMediaSearch').value),cat=$('studioMediaCategory').value;
  const list=media.filter(m=>(!cat||m.category===cat)&&norm(m.title+' '+m.category).includes(q));
- for(const m of list){const b=button(m.title+' · '+duration(m.duration),()=>{notify(m.category+' · Glisser ce média sur un créneau');});b.className='studioMediaItem';if(typeof thumbAttach==='function')thumbAttach(b,m);b.draggable=Number(m.duration)>0;b.ondragstart=ev=>{ev.dataTransfer.setData('text/rtfa-media',m.file);ev.dataTransfer.effectAllowed='copy';};root.append(b);}
+ for(const m of list){const b=button(m.title+' · '+duration(m.duration),()=>{if(timelineSelectedSlot){try{studioLinkSlot(timelineSelectedSlot,m);}catch(e){notify(e.message,true);}}else notify('Sélectionner un créneau puis cliquer sur un média, ou le glisser sur la grille.');});b.className='studioMediaItem';if(typeof thumbAttach==='function')thumbAttach(b,m);b.draggable=Number(m.duration)>0;b.ondragstart=ev=>{ev.dataTransfer.setData('text/rtfa-media',m.file);ev.dataTransfer.effectAllowed='copy';};root.append(b);}
  if(!list.length){const p=document.createElement('p');p.textContent='Aucun média. Importer des fichiers dans Médiathèque.';root.append(p);}
 }
 for(const c of categories)$('studioMediaCategory').add(new Option(c,c));
@@ -32,3 +32,21 @@ $('weeklyGenerate').onclick=()=>run(async()=>{
  if(next.length>5000)throw Error('Limite de 5000 créneaux');
  trafficDraft=next.sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));timelineDay=$('weeklyFrom').value;trafficRender();$('weeklyStatus').textContent=added+' créneaux ajoutés · '+skipped+' conflits conservés sans écrasement. Enregistrer le projet.';
 });
+
+function studioLinkSlot(slot,m){
+ if(!timelineCanEdit()||!trafficDraft.includes(slot))throw Error('Sélectionner un créneau modifiable');
+ if(!m||!Number.isFinite(Number(m.duration))||m.duration<1)throw Error('Durée média inconnue');
+ if(Math.floor(m.duration)>slot.duration)throw Error('Média trop long pour le créneau : '+duration(m.duration)+' / '+duration(slot.duration));
+ slot.file=m.file;timelineSelectedSlot=slot;
+ trafficRender();studioSlotInspect(slot);previewPause();previewSeek(Date.parse(slot.start));notify('Média associé : '+slot.title+' — '+duration(m.duration));
+}
+function studioSlotInspect(slot){
+ const root=$('playoutInspector');root.replaceChildren();
+ const h=document.createElement('strong');h.textContent=slot.title;root.append(h);
+ const p=document.createElement('p');p.textContent=dateFmt.format(new Date(slot.start))+' · Créneau '+duration(slot.duration);root.append(p);
+ const select=document.createElement('select');select.add(new Option('Choisir un média',''));for(const m of media.filter(m=>Number(m.duration)>=1))select.add(new Option(m.title+' · '+duration(m.duration),m.file));select.value=slot.file||'';root.append(select);
+ const m=media.find(m=>m.file===slot.file);const info=document.createElement('p');info.textContent=m?'Associé : '+m.title+' · '+duration(m.duration):'Aucun média associé';root.append(info);
+ const b=button('Associer au créneau',()=>{try{studioLinkSlot(slot,media.find(m=>m.file===select.value));}catch(e){notify(e.message,true);}});b.disabled=!timelineCanEdit();root.append(b);
+ if(slot.file){const clear=button('Dissocier',()=>{if(!timelineCanEdit())return;slot.file='';trafficRender();studioSlotInspect(slot);previewRender(true);});root.append(clear);}
+ const note=document.createElement('p');note.textContent=slot.type==='opening'?'Le générique sera placé à rebours avant la présentation et le JT.':slot.type==='closing'?'Le générique sera placé à la fin du créneau.':'Les publicités, jingles et horloges seront calculés lors de la génération.';root.append(note);
+}
