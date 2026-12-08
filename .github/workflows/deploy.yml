@@ -51,6 +51,7 @@ jobs:
           node tests/series-manager.cjs
           node tests/playout.cjs
           node tests/preview.cjs
+          node tests/playback.cjs
           node tests/timeline.cjs
           node tests/music.cjs
           php tests/planning.php
