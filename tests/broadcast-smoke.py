@@ -18,8 +18,10 @@ with tempfile.TemporaryDirectory() as t:
         {"file":"@blue","title":"Bleu","start":(start+dt.timedelta(seconds=18)).isoformat(),"duration":6}
     ]
     (p/"schedule.json").write_text(json.dumps(entries))
-    (p/"branding.json").write_text(json.dumps({"mireAudio":"tone","mireFrequency":1000,"mireVolume":15}))
-    subprocess.run([sys.executable,str(root/"tools/prepare-broadcast.py"),"--schedule",str(p/"schedule.json"),"--media",str(p/"media"),"--start",start.isoformat(),"--hours",str(24/3600),"--mire",str(p/"mire.png"),"--branding",str(p/"branding.json"),"--out",str(p/"out")],check=True)
+    asset="a"*32+".mp4"
+    subprocess.run(["ffmpeg","-v","error","-y","-f","lavfi","-i","color=c=white:s=320x180:r=25","-t","1","-c:v","libx264","-pix_fmt","yuv420p",str(p/asset)],check=True)
+    (p/"branding.json").write_text(json.dumps({"mireAudio":"tone","mireFrequency":1000,"mireVolume":15,"analogEnabled":True,"analogVideo":asset,"analogOpacity":25,"analogBlend":"screen","analogTargets":["mire","clock","guide","blue"]}))
+    subprocess.run([sys.executable,str(root/"tools/prepare-broadcast.py"),"--schedule",str(p/"schedule.json"),"--media",str(p/"media"),"--start",start.isoformat(),"--hours",str(24/3600),"--mire",str(p/"mire.png"),"--branding",str(p/"branding.json"),"--identity-dir",str(p),"--out",str(p/"out")],check=True)
     index=json.loads((p/"out/broadcast-index.json").read_text())
     assert abs(sum(index["durations"])-24)<.1
     assert len(index["discontinuities"])==3
