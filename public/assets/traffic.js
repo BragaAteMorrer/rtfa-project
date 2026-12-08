@@ -127,9 +127,9 @@ function trafficCompile(slots,settings,catalog,partial=false){
   const a=intro?Math.floor(intro.duration):0,b=outro?Math.floor(outro.duration):0;
   let remaining=budget-a-b,used=0;const chosen=[];
   while(remaining>=1){
-   const fit=ads.filter(m=>Math.floor(m.duration)<=remaining&&!chosen.includes(m));if(!fit.length)break;
+   const fit=ads.filter(m=>Math.floor(m.duration)<=remaining&&!chosen.some(c=>c.file===m.file));if(!fit.length)break;
    const unique=fit.filter(m=>m.file!==lastAd),pool=unique.length?unique:fit;
-   const least=Math.min(...pool.map(m=>adUsage.get(m.file)||0));const balanced=pool.filter(m=>(adUsage.get(m.file)||0)===least);const m=balanced[Math.floor(Math.random()*balanced.length)];adUsage.set(m.file,(adUsage.get(m.file)||0)+1);chosen.push(m);remaining-=Math.floor(m.duration);lastAd=m.file;
+   const score=m=>(adUsage.get(m.file)||0)/Math.max(1,Math.min(100,Number(m.adWeight)||1));const m=pool.slice().sort((a,b)=>score(a)-score(b)||(a.file<b.file?-1:a.file>b.file?1:0))[0];adUsage.set(m.file,(adUsage.get(m.file)||0)+1);chosen.push(m);remaining-=Math.floor(m.duration);lastAd=m.file;
   }
   if(!chosen.length)return 0;
   const sequence=[intro,...chosen,outro].filter(Boolean),gaps=sequence.length-1;
