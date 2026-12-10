@@ -13,7 +13,7 @@ final class Production
         foreach(['shootDate','dueDate'] as $k){$s=$v[$k]??'';if(!is_string($s)||($s!==''&&(!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D',$s,$m)||!checkdate((int)$m[2],(int)$m[3],(int)$m[1]))))throw new \InvalidArgumentException('Date invalide');$out[$k]=$s;}
         $status=$v['status']??'planned';
         if(!in_array($status,['planned','shooting','editing','review','approved','archived'],true))throw new \InvalidArgumentException('Statut invalide');
-        if($out['file']!==''&&(!preg_match('/^[a-zA-Z0-9_-]+\.(mp4|webm|mkv|mp3|wav|flac|ogg)$/D',$out['file'])||!$exists($out['file'])))throw new \InvalidArgumentException('Média absent');
+        if($out['file']!==''&&(!preg_match('/^[a-zA-Z0-9_-]+\.(mp4|webm|mkv|avi|mp3|wav|flac|ogg)$/D',$out['file'])||!$exists($out['file'])))throw new \InvalidArgumentException('Média absent');
         if($status==='approved'&&$out['file']==='')throw new \InvalidArgumentException('Un média final est obligatoire pour valider');
         $out['status']=$status;return $out;
     }

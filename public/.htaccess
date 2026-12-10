@@ -10,6 +10,7 @@ RewriteRule ^ index.php [L]
 AddType video/webm .webm
 AddType video/mp4 .mp4
 AddType video/x-matroska .mkv
+AddType video/x-msvideo .avi
 AddType audio/mpeg .mp3
 AddType audio/wav .wav
 AddType audio/flac .flac

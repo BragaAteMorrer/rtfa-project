@@ -77,7 +77,7 @@ def main():
         if file in ("@clock", "@guide", "@blue"):
             blocks.append((None,b1-a1,0,e,a1,a1-a))
         else:
-            if not re.fullmatch(r"[a-zA-Z0-9_-]+\.(mp4|webm|mkv|mp3|wav|flac|ogg)", file):
+            if not re.fullmatch(r"[a-zA-Z0-9_-]+\.(mp4|webm|mkv|avi|mp3|wav|flac|ogg)", file):
                 raise ValueError("Invalid media filename")
             path = args.media / file
             if not path.is_file():

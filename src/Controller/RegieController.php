@@ -36,6 +36,7 @@ final class RegieController
     {
         if(in_array($format,['webm','mkv'],true))return substr($data,0,4)==="\x1a\x45\xdf\xa3";
         if($format==='mp3')return substr($data,0,3)==='ID3'||(strlen($data)>=2&&ord($data[0])===255&&(ord($data[1])&0xe0)===0xe0);
+        if($format==='avi')return strlen($data)>=12&&substr($data,0,4)==='RIFF'&&substr($data,8,4)==='AVI ';
         if($format==='wav')return substr($data,0,4)==='RIFF'&&substr($data,8,4)==='WAVE';
         if($format==='flac')return substr($data,0,4)==='fLaC';
         if($format==='ogg')return substr($data,0,4)==='OggS';
@@ -165,9 +166,9 @@ final class RegieController
             }
             if($request->isMethod('GET') && $action==='state'){
                 $files=[];
-                foreach(glob($media.'/*.{webm,mp4,mkv,mp3,wav,flac,ogg}',GLOB_BRACE)?:[] as $path){
+                foreach(glob($media.'/*.{webm,mp4,mkv,avi,mp3,wav,flac,ogg}',GLOB_BRACE)?:[] as $path){
                     $name=basename($path);
-                    if(!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4|mkv|mp3|wav|flac|ogg)$/D',$name)||!is_file($path))continue;
+                    if(!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4|mkv|avi|mp3|wav|flac|ogg)$/D',$name)||!is_file($path))continue;
                     $files[]=['file'=>$name,'title'=>$library[$name]['title']??$name,'category'=>$library[$name]['category']??'Autre','duration'=>$library[$name]['duration']??null,'bytes'=>filesize($path),'probe'=>$library[$name]['probe']??null,'markers'=>$library[$name]['markers']??[],'campaign'=>$library[$name]['advertising']['campaign']??'','adWeight'=>$library[$name]['advertising']['adWeight']??1,'adEnabled'=>$library[$name]['advertising']['enabled']??true,'adPolicy'=>$library[$name]['advertising']??[]];
                 }
                 return $this->response(['csrf'=>$csrf,'revision'=>$revision,'entries'=>$entries,'media'=>$files,'serverTime'=>microtime(true),'uploadLimit'=>ini_get('upload_max_filesize'),'mode'=>$mode,'history'=>array_map(fn($h)=>['id'=>$h['id'],'at'=>$h['at'],'count'=>count($h['entries'])],$history),'storageBytes'=>array_sum(array_column($files,'bytes')),'branding'=>$branding,'news'=>in_array($role,['director','editor','journalist'],true)?$news:[],'audit'=>$role==='director'?$audit:[],'templates'=>array_values($templates),'production'=>array_values($production),'productionRevision'=>hash('sha256',json_encode($production,JSON_THROW_ON_ERROR)),'projects'=>in_array('schedule',$rights,true)||in_array('*',$rights,true)?array_values($projects):[],'planningRevision'=>hash('sha256',json_encode($projects,JSON_THROW_ON_ERROR)),'trafficProfile'=>$profile,'catalogue'=>array_values($catalogue),'catalogueRevision'=>hash('sha256',json_encode($catalogue,JSON_THROW_ON_ERROR)),'user'=>['username'=>$user['username'],'name'=>$user['name'],'role'=>$role,'rights'=>$rights],'accounts'=>$role==='director'?array_values(array_map(fn($u)=>array_intersect_key($u,array_flip(['username','name','role','enabled'])),$accounts)):[]]);
@@ -363,7 +364,7 @@ final class RegieController
                     $duration=filter_var($request->request->get('duration'),FILTER_VALIDATE_FLOAT);
                     $size=filter_var($request->request->get('size'),FILTER_VALIDATE_INT);
                     $format=$request->request->get('format','webm');
-                    if(!in_array($format,['webm','mp4','mkv','mp3','wav','flac','ogg'],true))throw new \InvalidArgumentException('Format invalide');
+                    if(!in_array($format,['webm','mp4','mkv','avi','mp3','wav','flac','ogg'],true))throw new \InvalidArgumentException('Format invalide');
                     if($title===''||strlen($title)>200||!in_array($category,self::MEDIA_CATEGORIES,true)||$duration===false||!is_finite($duration)||$duration<=0||$duration>86400||$size===false||$size<4||$size>1073741824)throw new \InvalidArgumentException('Métadonnées invalides ou fichier supérieur à 1 Gio');
                     $active=glob($dir.'/*.json')?:[];
                     $reserved=0;
@@ -412,7 +413,7 @@ final class RegieController
                 $file=$request->request->get('file','');
                 $title=trim($request->request->get('title',''));
                 $duration=filter_var($request->request->get('duration'),FILTER_VALIDATE_FLOAT);
-                if(!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4|mkv|mp3|wav|flac|ogg)$/D',$file)||!is_file($media.'/'.$file)||$title===''||strlen($title)>200||$duration===false||!is_finite($duration)||$duration<=0||$duration>86400)throw new \InvalidArgumentException('Média ou durée invalide');
+                if(!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4|mkv|avi|mp3|wav|flac|ogg)$/D',$file)||!is_file($media.'/'.$file)||$title===''||strlen($title)>200||$duration===false||!is_finite($duration)||$duration<=0||$duration>86400)throw new \InvalidArgumentException('Média ou durée invalide');
                 if(!isset($library[$file]['duration'])||$duration>$library[$file]['duration'])throw new \InvalidArgumentException('Durée média non vérifiée ou dépassée');
                 $now=microtime(true);
                 $this->store($var.'/antenna-mode.json',['mode'=>'manual','program'=>['file'=>$file,'title'=>$title,'start'=>$now,'end'=>$now+$duration]]);
@@ -591,7 +592,7 @@ final class RegieController
             }
             if($action==='delete'){
                 $name=$request->request->get('file','');
-                if(!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4|mkv|mp3|wav|flac|ogg)$/D',$name)||!is_file($media.'/'.$name))throw new \InvalidArgumentException('Média inconnu');
+                if(!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4|mkv|avi|mp3|wav|flac|ogg)$/D',$name)||!is_file($media.'/'.$name))throw new \InvalidArgumentException('Média inconnu');
                 foreach($production as $p)if($p['file']===$name)throw new \InvalidArgumentException('Média référencé dans la production');
                 foreach($projects as $project){foreach(array_merge($project['slots'],$project['entries']) as $item)if(($item['file']??null)===$name)throw new \InvalidArgumentException('Média utilisé dans un projet');if(in_array($name,$project['settings'],true))throw new \InvalidArgumentException('Média utilisé dans un profil de projet');}
                 if(in_array($name,$profile,true))throw new \InvalidArgumentException('Média utilisé dans la configuration');
@@ -639,7 +640,7 @@ final class RegieController
                     $file->move($media,$name);chmod($media.'/'.$name,0644);
                 }else{
                     $name=$request->request->get('file','');
-                    if(!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4|mkv|mp3|wav|flac|ogg)$/D',$name)||!is_file($media.'/'.$name))throw new \InvalidArgumentException('Média inconnu');
+                    if(!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4|mkv|avi|mp3|wav|flac|ogg)$/D',$name)||!is_file($media.'/'.$name))throw new \InvalidArgumentException('Média inconnu');
                     foreach($entries as $e)if($e['file']===$name && ($e['offset']??0)+$e['duration']>$duration+0.5)throw new \InvalidArgumentException('Durée incompatible avec le conducteur');
                 }
                 $library[$name]=array_replace($library[$name]??[],['title'=>$title,'category'=>$category,'duration'=>$duration]);

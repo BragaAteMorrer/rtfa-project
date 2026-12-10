@@ -20,7 +20,7 @@ final class Catalogue
             $duration=(float)$duration;
         }else $duration=null;
         $file=$row['file']??'';
-        if(!is_string($file)||($file!==''&&(!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4|mkv|mp3|wav|flac|ogg)$/D',$file)||!$exists($file))))throw new \InvalidArgumentException('Média absent');
+        if(!is_string($file)||($file!==''&&(!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4|mkv|avi|mp3|wav|flac|ogg)$/D',$file)||!$exists($file))))throw new \InvalidArgumentException('Média absent');
         $out['duration']=$duration;$out['file']=$file;
         return $out;
     }

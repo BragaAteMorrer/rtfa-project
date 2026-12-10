@@ -49,7 +49,7 @@ def main():
             if t+float(e["duration"])<=start.timestamp() or t>=end:continue
             f=e["file"]
             if f in ("@guide","@clock","@blue"):continue
-            if not re.fullmatch(r"[a-zA-Z0-9_-]+\.(mp4|webm|mkv|mp3|wav|flac|ogg)",f):raise ValueError("Invalid media filename")
+            if not re.fullmatch(r"[a-zA-Z0-9_-]+\.(mp4|webm|mkv|avi|mp3|wav|flac|ogg)",f):raise ValueError("Invalid media filename")
             needed.add(f)
         for f in sorted(needed):
             print("Downloading",f,flush=True)

@@ -86,6 +86,13 @@ curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf"
 [[ ! -e "public/media/$upload_id.webm" ]]
 curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d "id=$upload_id" "$base/api/regie?action=upload-finish" >/dev/null
 cmp "$work/chunk" "public/media/$upload_id.webm"
+printf 'RIFF\x18\x00\x00\x00AVI LISTfixture' > "$work/avi"
+size=$(wc -c < "$work/avi")
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d "title=AVI&category=JT&duration=10&size=$size&format=avi" "$base/api/regie?action=upload-begin" > "$work/avi-result"
+avi_id=$(php -r '$d=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR);echo $d["id"];' "$work/avi-result")
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -F "id=$avi_id" -F offset=0 -F "chunk=@$work/avi" "$base/api/regie?action=upload-chunk" >/dev/null
+curl -fsS -b "$work/cookies" -H 'X-RTFA-Request: regie' -H "X-CSRF-Token: $csrf" -d "id=$avi_id" "$base/api/regie?action=upload-finish" >/dev/null
+cmp "$work/avi" "public/media/$avi_id.avi"
 echo "Segmented upload tests OK"
 
 printf '\x00\x00\x00\x18ftypisom\x00\x00\x00\x00isommp42' > "$work/mp4"

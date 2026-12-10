@@ -78,7 +78,7 @@ def main():
     p.add_argument("--out",type=Path,default=Path("rtfa-media-report.json"))
     p.add_argument("--quality",action="store_true",help="Decode locally for waveform, loudness, black and silence detection")
     a=p.parse_args()
-    paths=sorted(x for x in a.media.iterdir() if x.is_file() and x.suffix.lower() in {".mp4",".webm",".mkv",".mp3",".wav",".flac",".ogg"}) if a.media.is_dir() else [a.media]
+    paths=sorted(x for x in a.media.iterdir() if x.is_file() and x.suffix.lower() in {".mp4",".webm",".mkv",".avi",".mp3",".wav",".flac",".ogg"}) if a.media.is_dir() else [a.media]
     rows=[];errors=[]
     for path in paths:
         try:
