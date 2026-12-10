@@ -7,6 +7,7 @@ function trafficEpisodePlan(slots,episodes,library,catalogueRows,published,setti
  const isNews=s=>/\b(jt|journal)\b/i.test(s.title)||s.category==='Information';
  const fit=(m,s,i)=>{const end=Date.parse(s.start)+s.duration*1000,next=ordered[i+1];const limit=next&&isNews(next)?Math.min(end,Date.parse(next.start)-(settings.clock??15)*1000):end;return Math.floor(Number(m.duration))>=1&&Math.floor(Number(m.duration))*1000<=limit-Date.parse(s.start);};
  const rerunUsed=new Set();
+ const minGap=Math.max(0,Number(settings.minGapHours)||0)*3600000, maxPasses=Math.max(0,Number(settings.maxPasses)||0);
  const observed=(settings.observed||[]).filter(x=>x.file&&Number.isFinite(x.lastSeen)).map(x=>({file:x.file,start:new Date(x.lastSeen*1000).toISOString(),duration:0}));
  for(const [i,s] of ordered.entries()){
   if(s.file||s.type==='opening'||s.type==='closing')continue;
@@ -15,7 +16,11 @@ function trafficEpisodePlan(slots,episodes,library,catalogueRows,published,setti
   if(rerun){
    const t=Date.parse(s.start), candidates=valid.filter(e=>!rerunUsed.has(e.file)&&fit(byFile.get(e.file),s,i));
    const previous=[...published,...observed,...ordered.filter(x=>x.file),...chosen.map(x=>({...x.slot,file:x.file}))].filter(x=>Date.parse(x.start)+x.duration*1000<=t).sort((a,b)=>Date.parse(b.start)-Date.parse(a.start));
-   const e=previous.map(x=>candidates.find(e=>e.file===x.file)).find(Boolean);
+   const history=new Map();
+   for(const x of previous){const end=Date.parse(x.start)+x.duration*1000;if(!history.has(x.file))history.set(x.file,new Set());history.get(x.file).add(end);}
+   const ranked=candidates.filter(e=>{const times=history.get(e.file);return times?.size&&(!maxPasses||times.size<maxPasses)&&t-Math.max(...times)>=minGap;});
+   ranked.sort((a,b)=>settings.balance?(history.get(a.file).size-history.get(b.file).size||Math.max(...history.get(a.file))-Math.max(...history.get(b.file))||a.id.localeCompare(b.id)):Math.max(...history.get(b.file))-Math.max(...history.get(a.file))||a.id.localeCompare(b.id));
+   const e=ranked[0];
    if(e){chosen.push({slot:s,file:e.file,episode:e,rerun:true});rerunUsed.add(e.file);}else missing.push({slot:s,reason:'Aucun épisode antérieur compatible'});
    continue;
   }
@@ -33,10 +38,10 @@ $('trafficEpisodes').onclick=async()=>{
  if(!timelineCanEdit())return notify('Modification indisponible',true);
  try{await airlogLoad();}catch(e){return notify('Journal indisponible : '+e.message,true);}
  const observed=airlogRows.filter(r=>r.file).map(r=>({file:r.file,lastSeen:r.lastSeen}));
- const plan=trafficEpisodePlan(trafficDraft,productionItems,media,catalogue,entries,{clock:studioSettings().clock,reruns:$('trafficReruns').checked,observed});
+ const plan=trafficEpisodePlan(trafficDraft,productionItems,media,catalogue,entries,{clock:studioSettings().clock,reruns:$('trafficReruns').checked,minGapHours:Number($('rerunGap').value),maxPasses:Number($('rerunMax').value),balance:$('rerunBalance').checked,observed});
  const root=$('trafficEpisodeReport');root.replaceChildren();
  const summary=document.createElement('p');summary.textContent=plan.chosen.length+' associations proposées · '+plan.missing.length+' créneaux à résoudre';root.append(summary);
  const list=document.createElement('ul');for(const p of plan.chosen){const li=document.createElement('li');li.textContent=dateFmt.format(new Date(p.slot.start))+' · '+p.slot.title+' → S'+p.episode.season+' E'+p.episode.episode+' — '+p.episode.title+(p.rerun?' (rediffusion)':'');list.append(li);}for(const p of plan.missing){const li=document.createElement('li');li.textContent=p.slot.title+' · '+p.reason;list.append(li);}root.append(list);
  if(!plan.chosen.length)return;
- const apply=button('Appliquer les associations proposées',()=>{if(!timelineCanEdit())return;const fresh=trafficEpisodePlan(trafficDraft,productionItems,media,catalogue,entries,{clock:studioSettings().clock,reruns:$('trafficReruns').checked,observed});if(JSON.stringify(fresh.chosen)!==JSON.stringify(plan.chosen))return notify('La grille a changé : recalculer les propositions',true);for(const p of fresh.chosen){if(!p.slot.file)p.slot.file=p.file;}studioAuto=true;trafficRender();root.replaceChildren();notify(fresh.chosen.length+' épisodes associés au brouillon, aucune publication');});root.append(apply);
+ const apply=button('Appliquer les associations proposées',()=>{if(!timelineCanEdit())return;const fresh=trafficEpisodePlan(trafficDraft,productionItems,media,catalogue,entries,{clock:studioSettings().clock,reruns:$('trafficReruns').checked,minGapHours:Number($('rerunGap').value),maxPasses:Number($('rerunMax').value),balance:$('rerunBalance').checked,observed});if(JSON.stringify(fresh.chosen)!==JSON.stringify(plan.chosen))return notify('La grille a changé : recalculer les propositions',true);for(const p of fresh.chosen){if(!p.slot.file)p.slot.file=p.file;}studioAuto=true;trafficRender();root.replaceChildren();notify(fresh.chosen.length+' épisodes associés au brouillon, aucune publication');});root.append(apply);
 };
