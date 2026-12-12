@@ -120,7 +120,7 @@ $('upload').onsubmit=e=>{e.preventDefault();run(async()=>{
    p.value=100*offset/file.size;$('uploadStatus').textContent=(offset/1048576).toFixed(1)+' / '+(file.size/1048576).toFixed(1)+' Mio';
   }
   if(stopUpload){notify('Import suspendu : sélectionner le même fichier et les mêmes métadonnées pour reprendre.');return;}
-  await uploadPost('upload-finish',{id:activeUpload});try{localStorage.removeItem(key);}catch{}done++;$('uploadStatus').textContent=done+'/'+files.length+' importés';
+  const finished=await uploadPost('upload-finish',{id:activeUpload});if(finished.processing==='pending')notify('Import reçu : préparation MP4 automatique en attente');try{localStorage.removeItem(key);}catch{}done++;$('uploadStatus').textContent=done+'/'+files.length+' importés';
  }finally{activeUpload=null;p.hidden=true;$('uploadCancel').hidden=true;}}
  if(done===files.length)f.reset();await load({keepDraft:dirty||!!editing});notify(done+'/'+files.length+' médias importés');
 });};

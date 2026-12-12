@@ -199,9 +199,9 @@ final class RegieController
             if($request->isMethod('GET') && $action==='state'){
                 $files=[];
                 foreach(glob($media.'/*.{webm,mp4,mkv,avi,mp3,wav,flac,ogg}',GLOB_BRACE)?:[] as $path){
-                    $name=basename($path);
+                    $name=basename($path);if(\App\Service\MediaPlayback::isDerivative($name))continue;
                     if(!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4|mkv|avi|mp3|wav|flac|ogg)$/D',$name)||!is_file($path))continue;
-                    $files[]=['file'=>$name,'title'=>$library[$name]['title']??$name,'category'=>$library[$name]['category']??'Autre','duration'=>$library[$name]['duration']??null,'bytes'=>filesize($path),'probe'=>$library[$name]['probe']??null,'markers'=>$library[$name]['markers']??[],'campaign'=>$library[$name]['advertising']['campaign']??'','adWeight'=>$library[$name]['advertising']['adWeight']??1,'adEnabled'=>$library[$name]['advertising']['enabled']??true,'adPolicy'=>$library[$name]['advertising']??[]];
+                    $files[]=['file'=>$name,'title'=>$library[$name]['title']??$name,'category'=>$library[$name]['category']??'Autre','duration'=>$library[$name]['duration']??null,'bytes'=>filesize($path),'processing'=>\App\Service\MediaPlayback::state($var,$media,$name)['status'],'probe'=>$library[$name]['probe']??null,'markers'=>$library[$name]['markers']??[],'campaign'=>$library[$name]['advertising']['campaign']??'','adWeight'=>$library[$name]['advertising']['adWeight']??1,'adEnabled'=>$library[$name]['advertising']['enabled']??true,'adPolicy'=>$library[$name]['advertising']??[]];
                 }
                 return $this->response(['csrf'=>$csrf,'revision'=>$revision,'entries'=>$entries,'media'=>$files,'serverTime'=>microtime(true),'uploadLimit'=>ini_get('upload_max_filesize'),'mode'=>$mode,'history'=>array_map(fn($h)=>['id'=>$h['id'],'at'=>$h['at'],'count'=>count($h['entries']),'actor'=>$h['actor']??''],$history),'storageBytes'=>array_sum(array_column($files,'bytes')),'branding'=>$branding,'news'=>in_array($role,['director','editor','journalist'],true)?$news:[],'audit'=>$role==='director'?$audit:[],'templates'=>array_values($templates),'production'=>array_values($production),'productionRevision'=>hash('sha256',json_encode($production,JSON_THROW_ON_ERROR)),'projects'=>in_array('schedule',$rights,true)||in_array('*',$rights,true)?array_values(array_map(fn($p)=>array_merge($p,['projectRevision'=>Planning::revision($p)]),$projects)):[],'planningRevision'=>hash('sha256',json_encode($projects,JSON_THROW_ON_ERROR)),'trafficProfile'=>$profile,'catalogue'=>array_values($catalogue),'catalogueRevision'=>hash('sha256',json_encode($catalogue,JSON_THROW_ON_ERROR)),'user'=>['username'=>$user['username'],'name'=>$user['name'],'role'=>$role,'rights'=>$rights],'accounts'=>$role==='director'?array_values(array_map(fn($u)=>array_intersect_key($u,array_flip(['username','name','role','enabled'])),$accounts)):[]]);
             }
@@ -440,7 +440,7 @@ final class RegieController
                 $library[$name]=['title'=>$meta['title'],'category'=>$meta['category'],'duration'=>$meta['duration']];
                 try{$this->store($var.'/library.json',$library);}catch(\Throwable $e){rename($media.'/'.$name,$part);chmod($part,0600);throw $e;}
                 unlink($metaPath);$record('IMPORT SEGMENTÉ',$meta['title']);
-                return $this->response(['ok'=>true,'file'=>$name]);
+                return $this->response(['ok'=>true,'file'=>$name,'processing'=>\App\Service\MediaPlayback::state($var,$media,$name)['status']]);
             }
             if($action==='take'){
                 $file=$request->request->get('file','');
@@ -705,7 +705,7 @@ final class RegieController
                 $library[$name]=array_replace($library[$name]??[],['title'=>$title,'category'=>$category,'duration'=>$duration]);
                 $this->store($var.'/library.json',$library);
                 $record($action==='upload'?'IMPORT MÉDIA':'MÉTADONNÉES',$title);
-                return $this->response(['ok'=>true,'file'=>$name]);
+                return $this->response(['ok'=>true,'file'=>$name,'processing'=>\App\Service\MediaPlayback::state($var,$media,$name)['status']]);
             }
             return $this->response(['error'=>'Action inconnue'],404);
         } catch(\InvalidArgumentException|\JsonException $e){return $this->response(['error'=>$e->getMessage()],422);}

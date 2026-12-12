@@ -41,6 +41,8 @@ final class AntenneController
             if($program!==null)$program=$classify($program);
             if($next!==null)$next=$classify($next);
             try{\App\Service\AirLog::observe($var,$program,$mode,$now,$library);}catch(\Throwable $e){error_log('AirLog: '.$e->getMessage());}
+            if($program!==null)$program=\App\Service\MediaPlayback::resolve($program,$var,$root.'/public/media');
+            if($next!==null)$next=\App\Service\MediaPlayback::resolve($next,$var,$root.'/public/media');
             return new JsonResponse(['serverTime'=>$now,'program'=>$program,'mode'=>$mode,'next'=>$next,'branding'=>$branding],200,['Cache-Control'=>'no-store']);
         }catch(\Throwable $e){
             error_log((string)$e);
