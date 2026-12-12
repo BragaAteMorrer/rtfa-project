@@ -29,6 +29,7 @@ jobs:
       - run: php tests/production.php
       - run: python3 -m py_compile tools/prepare-broadcast.py tools/broadcast-sync.py
       - run: php -l tools/publish-broadcast.php
+      - run: node tests/advertising.cjs
       - run: node tests/traffic.cjs
       - run: node tests/playout.cjs
       - run: node tests/preview.cjs
