@@ -1,0 +1,117 @@
+name: RTFA Media Processing
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: rtfa-production
+  cancel-in-progress: false
+jobs:
+  normalize:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install encoder
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get -o Acquire::http::Timeout=15 -o Acquire::Retries=2 update
+            sudo apt-get -o Acquire::http::Timeout=15 -o Acquire::Retries=2 install -y --no-install-recommends ffmpeg
+          fi
+      - name: Validate SSH credentials
+        env:
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$SSH_USER" =~ ^[a-zA-Z0-9_-]+$ ]]
+          test -n "$SSH_PRIVATE_KEY"
+          test -n "$SSH_KNOWN_HOSTS"
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          if [[ "$SSH_PRIVATE_KEY" == base64:* ]]; then
+            if ! printf '%s' "${SSH_PRIVATE_KEY#base64:}" | tr -d '[:space:]' | base64 --decode > "$dir/key"; then
+              echo "::error::Invalid base64 SSH secret; copy the entire encoded value without shell prompt or other text"
+              exit 1
+            fi
+          else
+            printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$dir/key"
+          fi
+          chmod 600 "$dir/key"
+          if ! ssh-keygen -y -P "" -f "$dir/key" > "$dir/key.pub" 2>/dev/null; then
+            echo "::error::SSH_PRIVATE_KEY is invalid or encrypted; replace it with the base64 export of the tested unencrypted private key"
+            exit 1
+          fi
+          printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > "$dir/known_hosts"
+          ssh-keygen -F chips.o2switch.net -f "$dir/known_hosts" >/dev/null
+          echo "SSH credentials validated locally"
+      - name: Authorize runner IP
+        id: firewall
+        env:
+          SSH_USER: ${{ secrets.SSH_USER }}
+          CPANEL_API_TOKEN: ${{ secrets.CPANEL_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$CPANEL_API_TOKEN"
+          ip=$(curl -4fsS --max-time 15 https://api.ipify.org)
+          python3 -c 'import ipaddress,sys; ipaddress.IPv4Address(sys.argv[1])' "$ip"
+          echo "ip=$ip" >> "$GITHUB_OUTPUT"
+          api=https://chips.o2switch.net:2083/execute/SshWhitelist
+          response=$(curl -fsS --max-time 45 -H "Authorization: cpanel $SSH_USER:$CPANEL_API_TOKEN" "$api/list")
+          jq -e '.status == 1 and (.data.list | type == "array")' <<<"$response" >/dev/null
+          if jq -e --arg ip "$ip" '.data.list | any(.address == $ip and (.port|tostring) == "22" and .direction == "in")' <<<"$response" >/dev/null; then
+            echo "Existing inbound exception retained"
+            exit 0
+          fi
+          # Refuse partial pre-existing rules rather than risk deleting them later.
+          if jq -e --arg ip "$ip" '.data.list | any(.address == $ip and (.port|tostring) == "22")' <<<"$response" >/dev/null; then
+            echo "::error::Existing partial SSH exception; review manually"
+            exit 1
+          fi
+          echo "created=true" >> "$GITHUB_OUTPUT"
+          response=$(curl -fsS --max-time 50 -H "Authorization: cpanel $SSH_USER:$CPANEL_API_TOKEN" --get --data-urlencode "address=$ip" --data-urlencode "port=22" "$api/add")
+          jq -e '.status == 1' <<<"$response" >/dev/null
+          echo "Runner exception requested"
+      - name: Normalize completed imports remotely
+        env:
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          if [[ "$SSH_PRIVATE_KEY" == base64:* ]]; then
+            printf '%s' "${SSH_PRIVATE_KEY#base64:}" | tr -d '[:space:]' | base64 --decode > "$dir/key"
+          else
+            printf '%s\n' "$SSH_PRIVATE_KEY" > "$dir/key"
+          fi
+          chmod 600 "$dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$dir/known_hosts"
+          python3 tools/media-normalize-remote.py --host "$SSH_USER@chips.o2switch.net" --identity "$dir/key" --known-hosts "$dir/known_hosts" --limit 4
+      - name: Remove temporary runner exception
+        if: always() && steps.firewall.outputs.created == 'true'
+        env:
+          SSH_USER: ${{ secrets.SSH_USER }}
+          CPANEL_API_TOKEN: ${{ secrets.CPANEL_API_TOKEN }}
+          RUNNER_IP: ${{ steps.firewall.outputs.ip }}
+        run: |
+          set -uo pipefail
+          api=https://chips.o2switch.net:2083/execute/SshWhitelist
+          failed=0
+          for direction in in out; do
+            if ! response=$(curl -fsS --max-time 45 -H "Authorization: cpanel $SSH_USER:$CPANEL_API_TOKEN" --get --data-urlencode "address=$RUNNER_IP" --data-urlencode "port=22" --data-urlencode "direction=$direction" "$api/remove") || ! jq -e '.status == 1' <<<"$response" >/dev/null; then
+              echo "::warning::Could not confirm removal of temporary SSH exception ($direction)"
+              failed=1
+            fi
+          done
+          exit "$failed"
