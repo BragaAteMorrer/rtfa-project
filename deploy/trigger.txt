@@ -1,1 +1,2 @@
 RTFA — HLS relay coverage and supervision
+2026-12-12: deploy validated AVI, advertising, reruns and collaboration leases
