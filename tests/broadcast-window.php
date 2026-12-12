@@ -16,5 +16,13 @@ try{
  checkWindow(BroadcastWindow::inspect($dir,'other',1108)['selected']===null);
  checkWindow(BroadcastWindow::inspect($dir,$hash,1300)['selected']===null);
  checkWindow(BroadcastWindow::inspect($dir,$hash,1000)['selected']===null);
+ $entry=['start'=>'1970-01-01T00:16:40Z','duration'=>120,'file'=>'episode.mp4'];
+ $a['scheduleScope']=['end'=>1120,'entries'=>[$entry]];
+ file_put_contents($dir.'/broadcast-index.json',json_encode($a));
+ $later=['start'=>'1970-01-01T01:00:00Z','duration'=>60,'file'=>'later.mp4'];
+ checkWindow(BroadcastWindow::inspect($dir,'changed',1050,[$entry,$later])['selected']['id']===$a['id']);
+ checkWindow(BroadcastWindow::inspect($dir,'changed',1050,[array_replace($entry,['file'=>'other.mp4']),$later])['selected']===null);
+ checkWindow(BroadcastWindow::inspect($dir,'changed',1050,[$later])['selected']===null);
+ checkWindow(BroadcastWindow::inspect($dir,'changed',1050,[$entry,['start'=>'invalid','duration'=>10]])['selected']===null);
  echo "HLS window tests OK\n";
 }finally{foreach(glob($dir.'/*') as $f)unlink($f);rmdir($dir);}
