@@ -96,7 +96,7 @@ def main():
             if seconds < .04:
                 raise ValueError("Block shorter than one video frame")
             kinds = streams(path) if path else set()
-            command = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y"]
+            command = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-stats_period", "5", "-progress", "pipe:1", "-y"]
             blue=entry and entry["file"]=="@blue"
             generated=entry and entry["file"] in ("@clock","@guide")
             clean=not entry or entry.get("hideLogo",False) or entry["file"] in (profile.get("opening"),profile.get("closing")) or library.get(entry["file"],{}).get("category") in ("Générique d'ouverture","Générique de fermeture") or bool(re.search(r"(ouverture|fermeture)\s+(d[’']\s*)?antenne",entry.get("title",""),re.I))
@@ -186,7 +186,8 @@ def main():
                         "-hls_time", "6", "-hls_list_size", "0",
                         "-hls_flags", "independent_segments", "-start_number", str(first),
                         "-hls_segment_filename", str(target / "seg%06d.ts"), str(playlist)]
-            subprocess.run(command, check=True)
+            print(f"Encoding block {n+1}/{len(blocks)}: {seconds:.1f}s", flush=True)
+            subprocess.run(command, check=True, timeout=max(120, int(seconds*4)))
             block_durations = [float(line.split(":", 1)[1].split(",")[0])
                                for line in playlist.read_text().splitlines() if line.startswith("#EXTINF:")]
             if not block_durations or any(not 0 < d <= 10 for d in block_durations):
