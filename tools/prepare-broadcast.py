@@ -219,7 +219,8 @@ def main():
     if abs(sum(durations)-(end-start)) > 1:
         raise ValueError("Accumulated timing drift exceeds one second")
     index = {"id": ident, "start": start, "scheduleHash": hashlib.sha256(raw).hexdigest(),
-             "durations": durations, "discontinuities": breaks}
+             "durations": durations, "discontinuities": breaks,
+             "scheduleScope": {"end": end, "entries": [e for e in entries if stamp(e["start"]) < end and stamp(e["start"])+float(e["duration"]) > start]}}
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "broadcast-index.json").write_text(json.dumps(index), encoding="utf-8")
     print(f"Prepared {len(durations)} segments in {target}")
