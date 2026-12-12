@@ -1,6 +1,9 @@
 name: RTFA Media Processing
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/media-processing.yml', 'tools/media-normalize-remote.py']
   schedule:
     - cron: '7,22,37,52 * * * *'
 permissions:
@@ -93,10 +96,10 @@ jobs:
           if [[ "$SSH_PRIVATE_KEY" == base64:* ]]; then
             printf '%s' "${SSH_PRIVATE_KEY#base64:}" | tr -d '[:space:]' | base64 --decode > "$dir/key"
           else
-            printf '%s\n' "$SSH_PRIVATE_KEY" > "$dir/key"
+            printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$dir/key"
           fi
           chmod 600 "$dir/key"
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$dir/known_hosts"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > "$dir/known_hosts"
           python3 tools/media-normalize-remote.py --host "$SSH_USER@chips.o2switch.net" --identity "$dir/key" --known-hosts "$dir/known_hosts" --limit 4
       - name: Remove temporary runner exception
         if: always() && steps.firewall.outputs.created == 'true'
