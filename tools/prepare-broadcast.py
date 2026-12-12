@@ -12,6 +12,7 @@ import tempfile
 import uuid
 import importlib
 continuity=importlib.import_module('broadcast-continuity')
+cache=importlib.import_module('broadcast-cache')
 
 def stamp(s):
     d = dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
@@ -38,7 +39,9 @@ def main():
     p.add_argument("--identity-dir",type=Path,default=Path("."))
     p.add_argument("--library",type=Path)
     p.add_argument("--profile",type=Path)
+    p.add_argument("--cache",type=Path,help="Optional immutable HLS block cache")
     args = p.parse_args()
+    version = subprocess.check_output(["ffmpeg","-version"]).decode() if args.cache else ""
     branding=json.loads(args.branding.read_text(encoding="utf-8")) if args.branding else {}
     library=json.loads(args.library.read_text(encoding="utf-8")) if args.library else {}
     profile=json.loads(args.profile.read_text(encoding="utf-8")) if args.profile else {}
@@ -186,14 +189,30 @@ def main():
                         "-hls_time", "6", "-hls_list_size", "0",
                         "-hls_flags", "independent_segments", "-start_number", str(first),
                         "-hls_segment_filename", str(target / "seg%06d.ts"), str(playlist)]
-            print(f"Encoding block {n+1}/{len(blocks)}: {seconds:.1f}s", flush=True)
-            subprocess.run(command, check=True, timeout=max(120, int(seconds*4)))
-            block_durations = [float(line.split(":", 1)[1].split(",")[0])
-                               for line in playlist.read_text().splitlines() if line.startswith("#EXTINF:")]
+            # Cache only real media, not time-dependent continuity graphics.
+            ident_cache=None
+            block_durations=None
+            if args.cache and path:
+                assets={str(path):cache.digest(path),str(overlay):cache.digest(overlay)}
+                if audio_only:assets[str(image)]=cache.digest(image)
+                if use_analog:assets[str(analog)]=cache.digest(analog)
+                normalized=[assets.get(arg,arg) for arg in command[:-5]]
+                # Output numbering and destination do not affect encoded content.
+                ident_cache=cache.key(normalized,sorted(assets.values()),version)
+                block_durations=cache.restore(args.cache,ident_cache,target,first,seconds)
+            if block_durations is not None:
+                print(f"Cache hit block {n+1}/{len(blocks)}",flush=True)
+            else:
+                print(f"Encoding block {n+1}/{len(blocks)}: {seconds:.1f}s", flush=True)
+                subprocess.run(command, check=True, timeout=max(120, int(seconds*4)))
+                block_durations = [float(line.split(":", 1)[1].split(",")[0])
+                                   for line in playlist.read_text().splitlines() if line.startswith("#EXTINF:")]
             if not block_durations or any(not 0 < d <= 10 for d in block_durations):
                 raise ValueError("Unexpected segment duration")
             if abs(sum(block_durations)-seconds) > .12:
                 raise ValueError("Media too short or block timing drift")
+            if ident_cache:
+                cache.store(args.cache,ident_cache,target,first,block_durations)
             durations.extend(block_durations)
             if len(durations) > 30000:
                 raise ValueError("Too many segments")

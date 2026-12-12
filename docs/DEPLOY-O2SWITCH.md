@@ -17,3 +17,5 @@ export PATH="$HOME/.local/bin:$PATH"
 ```
 
 Le relais prépare une fenêtre de 30 minutes, avec recouvrement de 120 secondes, et publie les segments avant l'index. Une invocation régulière peut préparer la suivante 15 minutes avant expiration. Ne pas activer automatiquement sans validation des quotas et conditions d'utilisation. La radio en direct sur mire n'est pas prise en charge par l'encodage préalable; le mode statique doit être explicitement accepté. Le cache par média, la réconciliation des modifications de conducteur et le nettoyage des anciens segments restent à implémenter. Ne pas supprimer un segment encore référencé par un lecteur.
+
+Le relais local utilise désormais `runtime/hls-cache` pour réutiliser les blocs média identiques (contenu, durée, offset, filtres, logo, effet analogique et version FFmpeg). Les horloges, guides et mires ne sont pas mis en cache. Les blocs partiels différents restent encodés séparément. Aucun nettoyage automatique du cache à ce stade : surveiller le quota avant activation.

@@ -86,7 +86,8 @@ def main():
                    "--schedule", str(snapshot), "--media", str(root/"shared/media"),
                    "--start", dt.datetime.fromtimestamp(start, dt.timezone.utc).isoformat(),
                    "--hours", str(a.minutes/60), "--mire", str(a.mire.resolve()),
-                   "--out", str(out), "--identity-dir", str(var/"identity")]
+                   "--out", str(out), "--identity-dir", str(var/"identity"),
+                   "--cache", str(runtime/"hls-cache")]
             for flag, name in (("--branding","branding.json"),("--library","library.json"),("--profile","traffic-profile.json")):
                 if (var/name).is_file():
                     copy = work/name
