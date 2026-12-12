@@ -25,3 +25,7 @@ const target=[slot('23:15','TV-0217')];
 assert.equal(plan(target,episodes,library,cat,[],{reruns:true,observed:history,minGapHours:2}).chosen[0].file,'1.mp4');
 assert.equal(plan(target,episodes,library,cat,[],{reruns:true,observed:history,maxPasses:1}).chosen.length,0);
 assert.equal(plan(target,episodes,library,cat,[],{reruns:true,observed:history,balance:true}).chosen[0].file,'1.mp4');
+
+assert.equal(plan(target,episodes,library,cat,[],{reruns:true,observed:history,rerunCatalog:'TV-0002'}).chosen.length,0);
+assert.equal(plan(target,episodes,library,cat.map(c=>({...c,category:'Série'})),[],{reruns:true,observed:history,rerunCategory:'Film'}).chosen.length,0);
+assert.equal(plan(target,episodes,library,cat.map(c=>({...c,category:'Série'})),[],{reruns:true,observed:history,rerunCategory:'Série'}).chosen.length,1);
