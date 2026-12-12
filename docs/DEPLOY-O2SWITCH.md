@@ -22,3 +22,6 @@ Le relais local utilise désormais `runtime/hls-cache` pour réutiliser les bloc
 
 ### Entretien du cache HLS
 Le cache privé est distinct des segments publiés. Après accord de l'hébergeur, utiliser `python tools/broadcast-cache-prune.py --root ~/rtfa-deploy --max-gib 10` pour simuler une purge, puis ajouter `--apply` pour l'exécuter. Les entrées utilisées depuis moins d'une heure sont protégées; le plafond est indicatif si elles occupent trop de place. Les copies déjà publiées ne sont jamais supprimées par cet outil. Aucun cron n'est installé. La purge des fenêtres publiques reste séparée et doit protéger les index actifs et les lecteurs retardés.
+
+### Nettoyage des fenêtres publiques
+Le script `tools/broadcast-public-prune.py --root "$HOME/rtfa-deploy"` simule le nettoyage. `--apply` supprime uniquement les fenêtres enregistrées après publication, expirées depuis au moins 24 h et non référencées par les deux index. Les anciens paquets sans historique restent intacts. Ne pas exécuter en parallèle d'un transfert SSH de paquets; aucun cron installé. Le verrou régie protège la publication des index, pas les transferts externes.

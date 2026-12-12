@@ -39,6 +39,7 @@ jobs:
       - run: bash -n deploy/o2switch.sh
       - run: python3 tests/broadcast-local.py
       - run: python3 tests/broadcast-cache.py
+      - run: python3 tests/broadcast-public-prune.py
       - run: php -l tools/publish-broadcast.php
       - run: node tests/advertising.cjs
       - run: node tests/traffic.cjs

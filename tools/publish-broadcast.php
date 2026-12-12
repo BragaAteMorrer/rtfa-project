@@ -57,5 +57,15 @@ try{
         $pending=json_decode(file_get_contents($nextPath),true,512,JSON_THROW_ON_ERROR);
         if(($pending['scheduleHash']??null)!==$hash||($pending['start']??0)<=$start)unlink($nextPath);
     }
+    // Record only successfully published packages; never infer expiry from directory age.
+    $ledger=$var.'/broadcast-history';
+    if((is_dir($ledger)||mkdir($ledger,0700))&&!is_link($ledger)){
+        $record=tempnam($ledger,'record-');
+        if($record!==false){
+            chmod($record,0600);
+            if(file_put_contents($record,json_encode(['id'=>$id,'end'=>$start+$total],JSON_THROW_ON_ERROR))===false||!rename($record,$ledger.'/'.$id.'.json'))error_log('RTFA: cannot record broadcast history');
+            if(is_file($record))unlink($record);
+        }
+    }
     echo ($destination===$activePath?"Activated HLS: ":"Staged HLS: ").count($durations)." segments, ".gmdate('c',$start)." to ".gmdate('c',(int)($start+$total))."\n";
 }catch(Throwable $e){fwrite(STDERR,$e->getMessage()."\n");exit(1);}finally{flock($lock,LOCK_UN);fclose($lock);}
