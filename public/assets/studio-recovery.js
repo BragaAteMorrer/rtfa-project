@@ -1,6 +1,6 @@
 'use strict';
 let recoveryBaseline='',recoveryKey='',recoveryLast='',recoveryMuted=false;
-function recoverySnapshot(){return {version:1,revision,projectId:studioProjectId,name:$('planningName').value,slots:trafficDraft,entries,settings:studioSettings(),day:timelineDay};}
+function recoverySnapshot(){return {version:1,revision,projectId:studioProjectId,projectRevision:studioOpenedRevision,name:$('planningName').value,slots:trafficDraft,entries,settings:studioSettings(),day:timelineDay};}
 function recoveryStorage(){return 'rtfa-draft-v1:'+encodeURIComponent(currentOperator?.username||'principal');}
 function recoveryRead(){try{const raw=localStorage.getItem(recoveryKey);return raw?JSON.parse(raw):null;}catch{return null;}}
 function recoveryStatus(message){$('recoveryStatus').textContent=message;}
@@ -32,7 +32,7 @@ $('recoveryRestore').onclick=()=>run(async()=>{
  if(s.revision!==revision)throw Error('Le conducteur publié a changé : conserver le brouillon local et ouvrir le projet serveur correspondant. Récupération automatique bloquée.');
  if(!confirm('Restaurer la sauvegarde locale sans modifier l’antenne ?'))return;
  recoveryMuted=true;
- try{entries=structuredClone(s.entries);trafficDraft=structuredClone(s.slots);studioProjectId=s.projectId||'';$('planningPick').value=studioProjectId;$('planningName').value=s.name||'';studioApplySettings(s.settings||{});timelineDay=s.day||'';resetTimelineHistory();cancelEntryEdit();setDirty(true);trafficRender();renderEntries();$('recoveryRestore').hidden=true;$('recoveryDiscard').hidden=true;recoveryLast=JSON.stringify(recoverySnapshot());recoveryStatus('Brouillon restauré — non publié.');}finally{recoveryMuted=false;}
+ try{entries=structuredClone(s.entries);trafficDraft=structuredClone(s.slots);studioProjectId=s.projectId||'';studioOpenedRevision=s.projectRevision||'';$('planningPick').value=studioProjectId;$('planningName').value=s.name||'';studioApplySettings(s.settings||{});timelineDay=s.day||'';resetTimelineHistory();cancelEntryEdit();setDirty(true);trafficRender();renderEntries();$('recoveryRestore').hidden=true;$('recoveryDiscard').hidden=true;recoveryLast=JSON.stringify(recoverySnapshot());recoveryStatus('Brouillon restauré — non publié.');}finally{recoveryMuted=false;}
 });
 $('recoveryDiscard').onclick=()=>{if(confirm('Supprimer la sauvegarde locale de secours ?'))recoveryClear();};
 setInterval(recoverySave,5000);
