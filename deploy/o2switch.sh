@@ -123,7 +123,7 @@ for attempt in $(seq 1 12); do
   if [[ "$(curl -fsS --max-time 10 -H 'Cache-Control: no-cache' "$url/release.txt?rev=$sha&probe=$attempt" || true)" == "$sha" ]] &&
      check_release api/antenne public &&
      check_release api/regie protected; then
-    for page in index.html player.html programmes.html regie.html assets/player.js assets/portal.js assets/regie.js; do
+    for page in index.html player.html direct.html programmes.html regie.html assets/direct.js assets/vendor/hls.min.js assets/player.js assets/portal.js assets/regie.js; do
       curl -fsS --max-time 10 "$url/$page?rev=$sha" >/dev/null
     done
     for private in composer.json var/app-secret vendor/autoload.php; do
