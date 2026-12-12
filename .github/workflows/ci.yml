@@ -59,3 +59,4 @@ jobs:
           fi
       - run: python3 -m pip install Pillow tzdata
       - run: python3 tests/broadcast-smoke.py
+      - run: python3 tests/media-normalize.py
