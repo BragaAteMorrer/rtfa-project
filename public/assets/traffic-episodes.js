@@ -14,7 +14,7 @@ function trafficEpisodePlan(slots,episodes,library,catalogueRows,published,setti
   const rerun=s.category==='Rediffusion'||s.catalogId==='TV-0217';
   if(rerun&&!settings.reruns)continue;
   if(rerun){
-   const t=Date.parse(s.start), candidates=valid.filter(e=>!rerunUsed.has(e.file)&&fit(byFile.get(e.file),s,i));
+   const t=Date.parse(s.start), candidates=valid.filter(e=>(!settings.rerunCatalog||e.catalogId===settings.rerunCatalog)&&(!settings.rerunCategory||catalogueRows.some(c=>c.id===e.catalogId&&c.category===settings.rerunCategory))&&!rerunUsed.has(e.file)&&fit(byFile.get(e.file),s,i));
    const previous=[...published,...observed,...ordered.filter(x=>x.file),...chosen.map(x=>({...x.slot,file:x.file}))].filter(x=>Date.parse(x.start)+x.duration*1000<=t).sort((a,b)=>Date.parse(b.start)-Date.parse(a.start));
    const history=new Map();
    for(const x of previous){const end=Date.parse(x.start)+x.duration*1000;if(!history.has(x.file))history.set(x.file,new Set());history.get(x.file).add(end);}
@@ -38,10 +38,10 @@ $('trafficEpisodes').onclick=async()=>{
  if(!timelineCanEdit())return notify('Modification indisponible',true);
  try{await airlogLoad();}catch(e){return notify('Journal indisponible : '+e.message,true);}
  const observed=airlogRows.filter(r=>r.file).map(r=>({file:r.file,lastSeen:r.lastSeen}));
- const plan=trafficEpisodePlan(trafficDraft,productionItems,media,catalogue,entries,{clock:studioSettings().clock,reruns:$('trafficReruns').checked,minGapHours:Number($('rerunGap').value),maxPasses:Number($('rerunMax').value),balance:$('rerunBalance').checked,observed});
+ const plan=trafficEpisodePlan(trafficDraft,productionItems,media,catalogue,entries,{clock:studioSettings().clock,reruns:$('trafficReruns').checked,minGapHours:Number($('rerunGap').value),maxPasses:Number($('rerunMax').value),balance:$('rerunBalance').checked,rerunCatalog:$('rerunCatalogFilter').value,rerunCategory:$('rerunCategoryFilter').value,observed});
  const root=$('trafficEpisodeReport');root.replaceChildren();
  const summary=document.createElement('p');summary.textContent=plan.chosen.length+' associations proposées · '+plan.missing.length+' créneaux à résoudre';root.append(summary);
  const list=document.createElement('ul');for(const p of plan.chosen){const li=document.createElement('li');li.textContent=dateFmt.format(new Date(p.slot.start))+' · '+p.slot.title+' → S'+p.episode.season+' E'+p.episode.episode+' — '+p.episode.title+(p.rerun?' (rediffusion)':'');list.append(li);}for(const p of plan.missing){const li=document.createElement('li');li.textContent=p.slot.title+' · '+p.reason;list.append(li);}root.append(list);
  if(!plan.chosen.length)return;
- const apply=button('Appliquer les associations proposées',()=>{if(!timelineCanEdit())return;const fresh=trafficEpisodePlan(trafficDraft,productionItems,media,catalogue,entries,{clock:studioSettings().clock,reruns:$('trafficReruns').checked,minGapHours:Number($('rerunGap').value),maxPasses:Number($('rerunMax').value),balance:$('rerunBalance').checked,observed});if(JSON.stringify(fresh.chosen)!==JSON.stringify(plan.chosen))return notify('La grille a changé : recalculer les propositions',true);for(const p of fresh.chosen){if(!p.slot.file)p.slot.file=p.file;}studioAuto=true;trafficRender();root.replaceChildren();notify(fresh.chosen.length+' épisodes associés au brouillon, aucune publication');});root.append(apply);
+ const apply=button('Appliquer les associations proposées',()=>{if(!timelineCanEdit())return;const fresh=trafficEpisodePlan(trafficDraft,productionItems,media,catalogue,entries,{clock:studioSettings().clock,reruns:$('trafficReruns').checked,minGapHours:Number($('rerunGap').value),maxPasses:Number($('rerunMax').value),balance:$('rerunBalance').checked,rerunCatalog:$('rerunCatalogFilter').value,rerunCategory:$('rerunCategoryFilter').value,observed});if(JSON.stringify(fresh.chosen)!==JSON.stringify(plan.chosen))return notify('La grille a changé : recalculer les propositions',true);for(const p of fresh.chosen){if(!p.slot.file)p.slot.file=p.file;}studioAuto=true;trafficRender();root.replaceChildren();notify(fresh.chosen.length+' épisodes associés au brouillon, aucune publication');});root.append(apply);
 };
