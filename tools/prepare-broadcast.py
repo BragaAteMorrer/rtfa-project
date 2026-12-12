@@ -96,7 +96,7 @@ def main():
             if seconds < .04:
                 raise ValueError("Block shorter than one video frame")
             kinds = streams(path) if path else set()
-            command = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-stats_period", "5", "-progress", "pipe:1", "-y"]
+            command = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-stats_period", "5", "-progress", "pipe:1", "-filter_threads", "1", "-y"]
             blue=entry and entry["file"]=="@blue"
             generated=entry and entry["file"] in ("@clock","@guide")
             clean=not entry or entry.get("hideLogo",False) or entry["file"] in (profile.get("opening"),profile.get("closing")) or library.get(entry["file"],{}).get("category") in ("Générique d'ouverture","Générique de fermeture") or bool(re.search(r"(ouverture|fermeture)\s+(d[’']\s*)?antenne",entry.get("title",""),re.I))
@@ -178,7 +178,7 @@ def main():
                     current="analogout"
                 command += ["-filter_complex_threads","1","-filter_complex",";".join(filters),"-map",f"[{current}]"]
             else:command += ["-map",video,"-vf",vf]
-            command += ["-map", audio, "-t", str(seconds), "-af",af, "-c:v", "libx264", "-preset", "veryfast",
+            command += ["-map", audio, "-t", str(seconds), "-af",af, "-c:v", "libx264", "-preset", "veryfast", "-threads", "2",
                         "-pix_fmt", "yuv420p", "-b:v", "1500k", "-maxrate", "1800k",
                         "-bufsize", "3600k", "-g", "150", "-keyint_min", "150",
                         "-sc_threshold", "0", "-c:a", "aac", "-b:a", "96k",

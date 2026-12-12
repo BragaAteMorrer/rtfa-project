@@ -35,7 +35,9 @@ jobs:
       - run: php tests/media-analysis.php
       - run: php tests/weekly-grid.php
       - run: php tests/production.php
-      - run: python3 -m py_compile tools/prepare-broadcast.py tools/broadcast-sync.py
+      - run: python3 -m py_compile tools/prepare-broadcast.py tools/broadcast-sync.py tools/broadcast-local.py
+      - run: bash -n deploy/o2switch.sh
+      - run: python3 tests/broadcast-local.py
       - run: php -l tools/publish-broadcast.php
       - run: node tests/advertising.cjs
       - run: node tests/traffic.cjs

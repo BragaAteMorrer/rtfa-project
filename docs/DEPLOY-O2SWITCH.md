@@ -7,3 +7,13 @@ Le pare-feu o2switch doit autoriser l'IP du runner. Voir https://faq.o2switch.fr
 Actions > Deploy RTFA to o2switch > Run workflow > main. Composer et les tests sont exécutés avant l'envoi. Le serveur conserve les versions précédentes et les médias et le conducteur dans shared/. Le secret applicatif est créé côté serveur. Les vérifications HTTPS incluent l'identifiant de version, l'API, le lecteur et des chemins privés. En cas d'échec après bascule, current revient à son ancienne cible. Aucun effacement de versions automatique, aucune migration de base de données.
 ## Limites
 Le dépôt n'a pas encore de composer.lock versionné : le build en génère un, mais la reproductibilité complète nécessite de le commiter. Ne pas lancer de diffusion publique à forte audience sans accord o2switch. Le déploiement n'est pas validé avant un premier workflow réussi et les tests Media Player restent à faire.
+
+## Relais HLS local (opt-in)
+Après accord de l'hébergeur, utiliser Python 3.12 avec Pillow et tzdata et FFmpeg/FFprobe dans ~/.local/bin. Le déploiement ne modifie plus le crontab. Tester d'abord une exécution manuelle, avec une mire PNG réelle (hors document root si possible) :
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+"$HOME/rtfa-deploy/runtime/venv/bin/python" "$HOME/rtfa-deploy/current/tools/broadcast-local.py" --root "$HOME/rtfa-deploy" --mire "$HOME/rtfa-deploy/runtime/mire.png"
+```
+
+Le relais prépare une fenêtre de 30 minutes, avec recouvrement de 120 secondes, et publie les segments avant l'index. Une invocation régulière peut préparer la suivante 15 minutes avant expiration. Ne pas activer automatiquement sans validation des quotas et conditions d'utilisation. La radio en direct sur mire n'est pas prise en charge par l'encodage préalable; le mode statique doit être explicitement accepté. Le cache par média, la réconciliation des modifications de conducteur et le nettoyage des anciens segments restent à implémenter. Ne pas supprimer un segment encore référencé par un lecteur.
