@@ -46,7 +46,7 @@ final class RegieController
     private const ROLES=['director','programmer','operator','editor','journalist','technician','observer'];
     private const RIGHTS=[
         'director'=>['*'],
-        'programmer'=>['advertising-save','media-markers','weekly-grid','schedule','history','template-save','template-delete','traffic-import','catalogue-save','catalogue-import','catalogue-delete','planning-save','planning-delete','profile-save','production-save','production-delete','production-import'],
+        'programmer'=>['collaboration-heartbeat','collaboration-release','advertising-save','media-markers','weekly-grid','schedule','history','template-save','template-delete','traffic-import','catalogue-save','catalogue-import','catalogue-delete','planning-save','planning-delete','profile-save','production-save','production-delete','production-import'],
         'operator'=>['take','mode'],
         'editor'=>['news-save','production-save','production-delete','production-import'],
         'journalist'=>['news-save','production-save','production-import'],
@@ -117,6 +117,7 @@ final class RegieController
             $_SESSION=[];session_destroy();return $this->response(['ok'=>true]);
         }
         $csrf=$_SESSION['csrf'];
+        $collaborationOwner=hash('sha256',session_id());
         session_write_close();
         $lock=fopen($var.'/regie.lock','c+');
         if(!$lock||!flock($lock,LOCK_EX)) return $this->response(['error'=>'Stockage indisponible'],503);
@@ -140,6 +141,24 @@ final class RegieController
             $projects=$this->library($var.'/planning.json');$profile=$this->library($var.'/traffic-profile.json');
             $history=$this->library($var.'/schedule-history.json');
             $revision=hash('sha256',json_encode($entries,JSON_THROW_ON_ERROR));
+            if($request->isMethod('POST')&&in_array($action,['collaboration-heartbeat','collaboration-release'],true)){
+                $body=json_decode($request->getContent(),true,512,JSON_THROW_ON_ERROR);
+                $id=$body['id']??'';
+                if(!is_string($id)||($id!==''&&!isset($projects[$id])))throw new \InvalidArgumentException('Projet inconnu');
+                $now=time();$leases=\App\Service\Collaboration::active($this->library($var.'/project-leases.json'),$now);
+                $presence=\App\Service\Collaboration::active($this->library($var.'/operator-presence.json'),$now);
+                if($action==='collaboration-release'){
+                    $leases=\App\Service\Collaboration::release($leases,$id,$collaborationOwner,$now);
+                    unset($presence[$collaborationOwner]);
+                }else{
+                    if($id!==''&&!\App\Service\Collaboration::permits($leases,$id,$collaborationOwner,$now))return $this->response(['error'=>'Projet réservé par un autre opérateur'],409);
+                    foreach($leases as $key=>$lease)if($key!==$id&&$lease['owner']===$collaborationOwner)unset($leases[$key]);
+                    if($id!=='')$leases=\App\Service\Collaboration::acquire($leases,$id,$collaborationOwner,$user['name'],$now);
+                    $presence[$collaborationOwner]=['name'=>$user['name'],'project'=>$id,'expires'=>$now+120];
+                }
+                $this->store($var.'/project-leases.json',$leases);$this->store($var.'/operator-presence.json',$presence);
+                return $this->response(['ok'=>true,'operators'=>array_values($presence),'leases'=>array_map(fn($l)=>['name'=>$l['name'],'expires'=>$l['expires'],'mine'=>$l['owner']===$collaborationOwner],$leases)]);
+            }
             if($request->isMethod('GET') && $action==='broadcast-status'){
                 if(!in_array($role,['director','operator','technician','programmer'],true))return $this->response(['error'=>'Permission insuffisante'],403);
                 $hash=is_file($var.'/schedule.json')?hash_file('sha256',$var.'/schedule.json'):hash('sha256','[]');
@@ -264,6 +283,7 @@ final class RegieController
                 }
                 $id=$body['id']??'';
                 if(!is_string($id)||($id!==''&&!preg_match('/^[a-f0-9]{24}$/D',$id)))throw new \InvalidArgumentException('Identifiant invalide');
+                if($id!==''&&!\App\Service\Collaboration::permits($this->library($var.'/project-leases.json'),$id,$collaborationOwner,time()))return $this->response(['error'=>'Projet réservé par un autre opérateur'],409);
                 if(!Planning::matchesRevision($projects,$id,$body))return $this->response(['error'=>'Ce projet a changé : conserver votre brouillon et rouvrir le projet avant de sauvegarder'],409);
                 if($action==='planning-delete'){if(!isset($projects[$id]))throw new \InvalidArgumentException('Projet inconnu');unset($projects[$id]);}
                 else{

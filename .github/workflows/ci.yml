@@ -23,6 +23,7 @@ jobs:
       - run: node tests/traffic-episodes.cjs
       - run: node tests/series-manager.cjs
       - run: php tests/advertising.php
+      - run: php tests/collaboration.php
       - run: php tests/planning.php
       - run: php tests/media-analysis.php
       - run: php tests/weekly-grid.php
