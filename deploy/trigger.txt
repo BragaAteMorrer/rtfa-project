@@ -1,3 +1,4 @@
 RTFA — HLS relay coverage and supervision
 2026-12-12: deploy validated AVI, advertising, reruns and collaboration leases
 2026-12-12: deploy collaboration and native HLS player; bootstrap broadcast
+2026-12-12: deploy modern player and automatic antenna fallback
