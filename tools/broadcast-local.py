@@ -18,11 +18,34 @@ def read(path):
     except (OSError, ValueError):
         return None
 
-def coverage(var, digest, now):
+def matches(d, digest, schedule=None):
+    if not isinstance(d, dict):
+        return False
+    if d.get("scheduleHash") == digest:
+        return True
+    try:
+        scope = d["scheduleScope"]
+        start, end = d["start"], scope["end"]
+        if not isinstance(schedule, list) or type(end) is not int or end <= start or abs(end-start-sum(d["durations"])) > 1:
+            return False
+        entries = []
+        for e in schedule:
+            stamp = dt.datetime.fromisoformat(e["start"].replace("Z", "+00:00"))
+            duration = float(e["duration"])
+            if stamp.tzinfo is None or not 0 < duration < float("inf"):
+                return False
+            t = stamp.timestamp()
+            if t < end and t + duration > start:
+                entries.append(e)
+        return entries == scope["entries"]
+    except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
+        return False
+
+def coverage(var, digest, now, schedule=None):
     ends = []
     for name in ("broadcast-index.json", "broadcast-next.json"):
         d = read(var / name)
-        if not isinstance(d, dict) or d.get("scheduleHash") != digest:
+        if not matches(d, digest, schedule):
             continue
         try:
             start = d["start"]
@@ -61,12 +84,15 @@ def main():
         raw = schedule.read_bytes() if schedule.is_file() else b"[]"
         digest = hashlib.sha256(raw).hexdigest()
         now = int(time.time())
-        end = coverage(var, digest, now)
+        entries = json.loads(raw)
+        if not isinstance(entries, list):
+            raise RuntimeError('Invalid schedule')
+        end = coverage(var, digest, now, entries)
         if end and end-now > a.lead*60:
             return
         # A queued relay can already cover the next transition.
         queued = read(var / "broadcast-next.json")
-        if end and isinstance(queued, dict) and queued.get("scheduleHash") == digest:
+        if end and matches(queued, digest, entries):
             try:
                 qstart = queued["start"]
                 qready = qstart + sum(queued["durations"][:3])
@@ -99,7 +125,8 @@ def main():
             index = out/"broadcast-index.json"
             data = json.loads(index.read_text())
             ident = data["id"]
-            if hashlib.sha256(schedule.read_bytes() if schedule.is_file() else b"[]").hexdigest() != digest:
+            current = schedule.read_bytes() if schedule.is_file() else b"[]"
+            if not matches(data, hashlib.sha256(current).hexdigest(), json.loads(current)):
                 raise RuntimeError("Schedule changed during preparation; retry")
             target = root/"shared/broadcast"/ident
             if target.exists():
