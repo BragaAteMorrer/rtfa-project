@@ -37,6 +37,12 @@ jobs:
           sudo apt-get -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=2 update
           sudo apt-get -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=2 install -y --no-install-recommends ffmpeg librsvg2-bin
           python3 -m pip install Pillow tzdata
+      - name: Install pinned HLS.js player
+        run: |
+          npm install --prefix /tmp/rtfa-hls --ignore-scripts --no-audit --no-fund hls.js@1.6.19
+          mkdir -p public/assets/vendor
+          cp /tmp/rtfa-hls/node_modules/hls.js/dist/hls.min.js public/assets/vendor/
+          cp /tmp/rtfa-hls/node_modules/hls.js/LICENSE public/assets/vendor/hls-LICENSE
       - name: Build and verify
         run: |
           set -euo pipefail

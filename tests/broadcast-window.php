@@ -14,5 +14,7 @@ try{
  $a['scheduleHash']='old';file_put_contents($dir.'/broadcast-index.json',json_encode($a));
  $s=BroadcastWindow::inspect($dir,$hash,1108);checkWindow($s['selected']['id']===$b['id']);
  checkWindow(BroadcastWindow::inspect($dir,'other',1108)['selected']===null);
+ checkWindow(BroadcastWindow::inspect($dir,$hash,1300)['selected']===null);
+ checkWindow(BroadcastWindow::inspect($dir,$hash,1000)['selected']===null);
  echo "HLS window tests OK\n";
 }finally{foreach(glob($dir.'/*') as $f)unlink($f);rmdir($dir);}
