@@ -2,6 +2,17 @@
 namespace App\Service;
 final class Planning
 {
+    public static function revision(array $project):string
+    {
+        return hash('sha256',json_encode($project,JSON_THROW_ON_ERROR));
+    }
+    public static function matchesRevision(array $projects,string $id,array $body):bool
+    {
+        if(array_key_exists('projectRevision',$body)&&$id!==''){
+            return isset($projects[$id])&&is_string($body['projectRevision'])&&hash_equals(self::revision($projects[$id]),$body['projectRevision']);
+        }
+        return is_string($body['revision']??null)&&hash_equals(self::revision($projects),$body['revision']);
+    }
     public static function settings(array $v,callable $exists):array{
         $out=[];
         foreach(['fallback','opening','closing','adIntro','adOutro'] as $k){
