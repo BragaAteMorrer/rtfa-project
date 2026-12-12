@@ -62,6 +62,10 @@ jobs:
           node tests/timeline.cjs
           node tests/music.cjs
           php tests/planning.php
+          php tests/advertising.php
+          php tests/collaboration.php
+          php tests/schedule-review.php
+          node tests/advertising.cjs
           php tests/media-analysis.php
           php tests/production.php
           python3 -m py_compile tools/prepare-broadcast.py tools/broadcast-sync.py tools/broadcast-continuity.py

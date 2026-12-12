@@ -86,3 +86,9 @@ async function collaborationHeartbeat(id=studioProjectId){
  return d;
 }
 setInterval(()=>{if(authenticated&&!pending&&allowed('collaboration-heartbeat'))collaborationHeartbeat().catch(e=>{$('collaborationStatus').textContent=e.message;});},30000);
+
+$('planningCopy').onclick=()=>run(async()=>{
+ const name=$('planningName').value.trim();if(!name)throw Error('Donner un nom au projet');
+ const state=await api('state');const d=await api('planning-save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:'',name:name+' (copie)',revision:state.planningRevision,baseRevision:revision,slots:trafficDraft,entries,settings:studioSettings()})});
+ studioProjectId=d.id;studioProjectList(d);studioOpenedRevision=studioProjects.find(p=>p.id===d.id)?.projectRevision||'';await collaborationHeartbeat(d.id);$('planningName').value=name+' (copie)';notify('Copie sauvegardée, original conservé');
+});
