@@ -18,7 +18,8 @@ final class BroadcastWindow
     public static function select(?array $active,?array $next,float $now):?array
     {
         if($next&&$now>=$next['readyAt']&&$now<$next['end']&&(!$active||$next['start']>$active['start']))return $next;
-        return $active??$next;
+        if($active&&$now>=$active['readyAt']&&$now<$active['end'])return $active;
+        return null;
     }
     public static function inspect(string $var,string $hash,float $now):array
     {
