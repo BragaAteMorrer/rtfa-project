@@ -25,9 +25,9 @@ function showWorkspace(){authenticated=true;$('workspace').hidden=false;$('login
 async function api(action,options={}){
   const headers={'X-RTFA-Request':'regie',...(options.headers||{})};
   if(csrf)headers['X-CSRF-Token']=csrf;
-  const res=await fetch('/api/regie?action='+encodeURIComponent(action),{cache:'no-store',...options,headers});
+  const res=await fetch('/api/regie?action='+encodeURIComponent(action)+(options.query?'&'+new URLSearchParams(options.query):''),{cache:'no-store',...options,headers});
   const data=await res.json().catch(()=>({error:'Réponse serveur illisible (HTTP '+res.status+')'}));
-  if(!res.ok){if(res.status===401&&action!=='login')showLogin();throw Error(data.error||'Erreur HTTP '+res.status);}
+  if(!res.ok){if(res.status===401&&action!=='login')showLogin();const err=Error(data.error||'Erreur HTTP '+res.status);err.status=res.status;throw err;}
   return data;
 }
 function setDirty(value){dirty=value;$('dirty').textContent=value?'Modifications non publiées':'Conducteur synchronisé';$('publish').disabled=!value||pending;}
@@ -74,7 +74,7 @@ $('addEntry').onsubmit=e=>{e.preventDefault();if(pending)return;try{
   if(entries.some(p=>p!==editing&&start<Date.parse(p.start)+p.duration*1000&&end>Date.parse(p.start)))throw Error('Chevauchement : le créneau est déjà occupé');
   if(editing){const i=entries.indexOf(editing);if(i<0)throw Error('Créneau modifié entre-temps');entries[i]=entry;}else entries.push(entry);cancelEntryEdit();setDirty(true);renderEntries();$('start').value=localInput(new Date(Math.ceil(end/1000)*1000));notify('Programme ajouté au brouillon');
 }catch(err){notify(err.message,true);}};
-$('publish').onclick=()=>run(async()=>{if(editing)throw Error('Terminer ou annuler la modification en cours');if(!dirty)return;const qc=playoutChecks();if(qc.errors.length)throw Error('Publication bloquée : '+qc.errors[0]);if(!confirm('Publier ce conducteur sur La Première ? '+qc.warnings.length+' avertissement(s).'))return;await api('schedule',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({entries,revision})});await load();recoveryClear();notify('Conducteur publié');});
+$('publish').onclick=()=>run(async()=>{if(editing)throw Error('Terminer ou annuler la modification en cours');if(!dirty)return;const qc=playoutChecks();if(qc.errors.length)throw Error('Publication bloquée : '+qc.errors[0]);const direct=currentOperator.role==='director';if(!confirm((direct?'Publier ce conducteur sur La Première ? ':'Soumettre ce conducteur au directeur ? ')+qc.warnings.length+' avertissement(s).'))return;await api(direct?'schedule':'schedule-submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({entries,revision})});if(direct){await load();recoveryClear();}notify(direct?'Conducteur publié':'Conducteur soumis, hors antenne');});
 $('filter').oninput=renderMedia;
 for(const id of ['uploadCategory','editCategory']){for(const [group,list] of Object.entries(mediaGroups)){const g=document.createElement('optgroup');g.label=group;for(const c of list)g.append(new Option(c,c));$(id).append(g);}$(id).value='Autre';}
 $('upload').elements.namedItem('media').onchange=e=>{
@@ -146,7 +146,7 @@ function renderOperations(data){
   $('storageState').textContent=(data.storageBytes/1073741824).toFixed(2)+' Gio de vidéos · '+media.length+' médias';
   const list=$('historyList');list.replaceChildren();
   for(const h of data.history){
-    const row=document.createElement('div');row.className='historyRow';const label=document.createElement('span');label.textContent=dateFmt.format(new Date(h.at))+' · '+h.count+' programmes';
+    const row=document.createElement('div');row.className='historyRow';const label=document.createElement('span');label.textContent=dateFmt.format(new Date(h.at))+' · '+h.count+' programmes'+(h.actor?' · '+h.actor:'');
     row.append(label,button('Charger le brouillon',()=>run(async()=>{if((dirty||editing)&&!confirm('Remplacer le brouillon actuel ?'))return;const result=await api('history',{method:'POST',body:new URLSearchParams({id:h.id})});cancelEntryEdit();entries=result.entries;revision=result.revision;setDirty(true);renderEntries();document.querySelector('[data-tab="schedule"]').click();notify('Version historique chargée, non publiée');})));list.append(row);
   }
   if(!data.history.length)list.textContent='Aucune version précédente.';
@@ -194,7 +194,8 @@ function renderAccounts(data){
  $('operatorName').textContent=currentOperator.name;
  $('profileInfo').textContent=currentOperator.name+' · '+currentOperator.role+(currentOperator.username?' · '+currentOperator.username:' · Mot de passe administré depuis le terminal');
  $('passwordForm').hidden=!currentOperator.username;
- const tabRights={reruns:'schedule',advertising:'advertising-save',production:'production-save',catalogue:'catalogue-save',supervision:null,schedule:'schedule',library:'metadata',monitor:null,operations:'mode',newsroom:'news-save',identity:'branding',audit:'*',accounts:'*',profile:null};
+ $('publish').textContent=currentOperator.role==='director'?'Publier le conducteur':'Soumettre pour validation';
+ const tabRights={reviews:'schedule',reruns:'schedule',advertising:'advertising-save',production:'production-save',catalogue:'catalogue-save',supervision:null,schedule:'schedule',library:'metadata',monitor:null,operations:'mode',newsroom:'news-save',identity:'branding',audit:'*',accounts:'*',profile:null};
  for(const b of document.querySelectorAll('nav button[data-tab]')){
   const right=tabRights[b.dataset.tab];b.hidden=b.dataset.tab==='broadcast'?!['director','operator','technician','programmer'].includes(currentOperator.role):b.dataset.tab==='supervision'?!['director','operator','technician'].includes(currentOperator.role):!!right&&!allowed(right);
  }
