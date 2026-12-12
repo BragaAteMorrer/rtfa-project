@@ -31,7 +31,7 @@ jobs:
           extensions: zip, simplexml, fileinfo
           tools: composer:v2
       - name: Install local-render test dependencies
-        if: inputs.publish_hls || (github.event_name == 'push' && github.event.head_commit.message == 'Deploy RTFA and publish HLS')
+        if: inputs.publish_hls
         timeout-minutes: 4
         run: |
           sudo apt-get -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=2 update
@@ -59,6 +59,7 @@ jobs:
           node tests/playout.cjs
           node tests/preview.cjs
           node tests/playback.cjs
+          node tests/direct-player.cjs
           node tests/timeline.cjs
           node tests/music.cjs
           php tests/planning.php
@@ -130,7 +131,7 @@ jobs:
           echo "Runner exception requested"
       - name: Deploy over SSH
         env:
-          PUBLISH_HLS: ${{ inputs.publish_hls || (github.event_name == 'push' && github.event.head_commit.message == 'Deploy RTFA and publish HLS') }}
+          PUBLISH_HLS: ${{ inputs.publish_hls }}
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}

@@ -21,3 +21,5 @@
 #screen.blue-screen{background:#0000ff!important}#screen.blue-screen #logo,#screen.blue-screen #logoImage,#screen.blue-screen #ticker,#screen.blue-screen #analogOverlay{display:none!important}
 
 .playback-deck{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}.playback-deck.audio-only{opacity:0!important}
+
+body.modern-player .playback-deck[controls]{pointer-events:auto}body.modern-player #screenSound{bottom:auto;top:10px;right:10px}body.modern-player #activate{border-radius:8px}body.modern-player #analogOverlay{pointer-events:none}body.modern-player.embed main{height:100dvh}
