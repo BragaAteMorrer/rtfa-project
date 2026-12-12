@@ -4,10 +4,11 @@ function retryDelay(attempt){return Math.min(15000,1000*2**Math.min(4,attempt));
 const video=document.getElementById('liveVideo'),status=document.getElementById('liveStatus'),backup=document.getElementById('backup'),url='/live/index.m3u8',badge=document.getElementById('liveBadge');
 const embedded=new URLSearchParams(location.search).get('embed')==='1';document.body.classList.toggle('embed',embedded);
 let hls=null,timer=null,generation=0,backupMode=false,probe=null,retry=null,attempt=0,failureSince=null,manual=false,closed=false,connecting=false;
-function stop(){generation++;connecting=false;clearTimeout(timer);clearTimeout(retry);retry=null;if(probe){probe.abort();probe=null;}if(hls){hls.destroy();hls=null;}video.pause();video.removeAttribute('src');video.load();}
+function stop(){generation++;connecting=false;clearTimeout(timer);timer=null;clearTimeout(retry);retry=null;if(probe){probe.abort();probe=null;}if(hls){hls.destroy();hls=null;}video.pause();video.removeAttribute('src');video.load();}
 function supported(){return Boolean(video.canPlayType('application/vnd.apple.mpegurl')||window.Hls?.isSupported());}
 function useBackup(message){
- if(!backupMode){backupMode=true;stop();video.hidden=true;backup.hidden=false;backup.src='/player.html?embed=1&modern=1';}
+ stop();video.hidden=true;backup.hidden=false;
+ if(!backupMode){backupMode=true;backup.src='/player.html?embed=1&modern=1';}
  status.textContent=message||'Antenne web — lecture du conducteur';badge.textContent='● ANTENNE WEB';
  if(!manual&&!closed&&supported())scheduleRetry();
 }
@@ -30,17 +31,17 @@ async function connect(){
  if(g!==generation)return;
  // Keep the fallback visible while the replacement stream buffers.
  stop();const current=generation;video.hidden=backupMode;
- timer=setTimeout(()=>{if(current===generation&&video.readyState<2)failure('Antenne web — délai de connexion dépassé');},20000);
+ timer=setTimeout(()=>{if(current===generation)failure('Antenne web — délai de connexion dépassé');},20000);
  if(video.canPlayType('application/vnd.apple.mpegurl')){video.src=url;video.load();}
  else{hls=new Hls({enableWorker:false,liveSyncDurationCount:3,liveMaxLatencyDurationCount:7});hls.on(Hls.Events.ERROR,(_,data)=>{if(current===generation&&data.fatal){console.warn('RTFA HLS',data.type,data.details);failure('Antenne web — interruption IPTV');}});hls.loadSource(url);hls.attachMedia(video);}
- video.play().catch(()=>{if(current===generation){status.textContent='Toucher Lecture pour démarrer';if(backupMode){video.hidden=false;backup.hidden=true;backup.removeAttribute('src');backupMode=false;}}});
+ video.play().catch(e=>{if(current!==generation)return;if(e.name==='NotAllowedError'){clearTimeout(timer);timer=null;status.textContent='Toucher Direct pour démarrer';if(!backupMode)video.hidden=false;}else if(e.name!=='AbortError'){failure('Antenne web — lecture IPTV impossible');}});
 }
-video.addEventListener('playing',()=>{if(closed||manual)return;clearTimeout(timer);clearTimeout(retry);retry=null;attempt=0;failureSince=null;backupMode=false;video.hidden=false;backup.hidden=true;backup.removeAttribute('src');badge.textContent='● DIRECT HLS';status.textContent='En direct';});
-video.addEventListener('waiting',()=>{if(!backupMode&&!manual&&!closed){status.textContent='Mise en mémoire tampon…';clearTimeout(timer);timer=setTimeout(()=>failure('Antenne web — interruption IPTV'),15000);}});
+video.addEventListener('playing',()=>{if(closed||manual)return;clearTimeout(timer);timer=null;clearTimeout(retry);retry=null;attempt=0;failureSince=null;backupMode=false;video.hidden=false;backup.hidden=true;backup.removeAttribute('src');badge.textContent='● DIRECT HLS';status.textContent='En direct';});
+video.addEventListener('waiting',()=>{if(!backupMode&&!manual&&!closed){status.textContent='Mise en mémoire tampon…';if(timer===null)timer=setTimeout(()=>{timer=null;failure('Antenne web — interruption IPTV');},15000);}});
 video.addEventListener('error',()=>{if(!closed&&!manual&&(video.getAttribute('src')||hls))failure('Antenne web — interruption IPTV');});
 document.getElementById('goLive').onclick=()=>{manual=false;attempt=0;failureSince=null;stop();connect();};
 document.getElementById('useBackup').onclick=()=>{manual=true;stop();useBackup('Antenne web — lecture du conducteur');};
-window.addEventListener('online',()=>{if(!manual&&!closed){clearTimeout(retry);retry=null;connect();}});
+window.addEventListener('online',()=>{if(!manual&&!closed&&(backupMode||failureSince!==null)){clearTimeout(retry);retry=null;connect();}});
 window.addEventListener('pagehide',()=>{closed=true;stop();});
 window.addEventListener('pageshow',e=>{if(e.persisted){closed=false;if(!manual)connect();}});
 connect();
