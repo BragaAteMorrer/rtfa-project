@@ -46,7 +46,7 @@ final class RegieController
     private const ROLES=['director','programmer','operator','editor','journalist','technician','observer'];
     private const RIGHTS=[
         'director'=>['*'],
-        'programmer'=>['collaboration-heartbeat','collaboration-release','advertising-save','media-markers','weekly-grid','schedule','history','template-save','template-delete','traffic-import','catalogue-save','catalogue-import','catalogue-delete','planning-save','planning-delete','profile-save','production-save','production-delete','production-import'],
+        'programmer'=>['schedule-submit','collaboration-heartbeat','collaboration-release','advertising-save','media-markers','weekly-grid','schedule','history','template-save','template-delete','traffic-import','catalogue-save','catalogue-import','catalogue-delete','planning-save','planning-delete','profile-save','production-save','production-delete','production-import'],
         'operator'=>['take','mode'],
         'editor'=>['news-save','production-save','production-delete','production-import'],
         'journalist'=>['news-save','production-save','production-import'],
@@ -141,6 +141,7 @@ final class RegieController
             $projects=$this->library($var.'/planning.json');$profile=$this->library($var.'/traffic-profile.json');
             $history=$this->library($var.'/schedule-history.json');
             $revision=hash('sha256',json_encode($entries,JSON_THROW_ON_ERROR));
+            $reviews=$this->library($var.'/schedule-reviews.json');
             if($request->isMethod('POST')&&in_array($action,['collaboration-heartbeat','collaboration-release'],true)){
                 $body=json_decode($request->getContent(),true,512,JSON_THROW_ON_ERROR);
                 $id=$body['id']??'';
@@ -158,6 +159,18 @@ final class RegieController
                 }
                 $this->store($var.'/project-leases.json',$leases);$this->store($var.'/operator-presence.json',$presence);
                 return $this->response(['ok'=>true,'operators'=>array_values($presence),'leases'=>array_map(fn($l)=>['name'=>$l['name'],'expires'=>$l['expires'],'mine'=>$l['owner']===$collaborationOwner],$leases)]);
+            }
+            if($request->isMethod('GET')&&$action==='schedule-reviews'){
+                if(!in_array($role,['director','programmer'],true))return $this->response(['error'=>'Permission insuffisante'],403);
+                $actor=$user['username']?:'root';
+                $visible=array_filter($reviews,fn($r)=>$role==='director'||$r['actor']===$actor);
+                return $this->response(['reviews'=>array_values(array_map(fn($r)=>\App\Service\ScheduleReview::summary($r),array_reverse($visible)))]);
+            }
+            if($request->isMethod('GET')&&$action==='schedule-review-detail'){
+                if($role!=='director')return $this->response(['error'=>'Permission insuffisante'],403);
+                $id=$request->query->get('id','');
+                if(!isset($reviews[$id]))return $this->response(['error'=>'Demande inconnue'],404);
+                return $this->response(['review'=>$reviews[$id]]);
             }
             if($request->isMethod('GET') && $action==='broadcast-status'){
                 if(!in_array($role,['director','operator','technician','programmer'],true))return $this->response(['error'=>'Permission insuffisante'],403);
@@ -190,7 +203,7 @@ final class RegieController
                     if(!preg_match('/^[a-zA-Z0-9_-]+\.(webm|mp4|mkv|avi|mp3|wav|flac|ogg)$/D',$name)||!is_file($path))continue;
                     $files[]=['file'=>$name,'title'=>$library[$name]['title']??$name,'category'=>$library[$name]['category']??'Autre','duration'=>$library[$name]['duration']??null,'bytes'=>filesize($path),'probe'=>$library[$name]['probe']??null,'markers'=>$library[$name]['markers']??[],'campaign'=>$library[$name]['advertising']['campaign']??'','adWeight'=>$library[$name]['advertising']['adWeight']??1,'adEnabled'=>$library[$name]['advertising']['enabled']??true,'adPolicy'=>$library[$name]['advertising']??[]];
                 }
-                return $this->response(['csrf'=>$csrf,'revision'=>$revision,'entries'=>$entries,'media'=>$files,'serverTime'=>microtime(true),'uploadLimit'=>ini_get('upload_max_filesize'),'mode'=>$mode,'history'=>array_map(fn($h)=>['id'=>$h['id'],'at'=>$h['at'],'count'=>count($h['entries'])],$history),'storageBytes'=>array_sum(array_column($files,'bytes')),'branding'=>$branding,'news'=>in_array($role,['director','editor','journalist'],true)?$news:[],'audit'=>$role==='director'?$audit:[],'templates'=>array_values($templates),'production'=>array_values($production),'productionRevision'=>hash('sha256',json_encode($production,JSON_THROW_ON_ERROR)),'projects'=>in_array('schedule',$rights,true)||in_array('*',$rights,true)?array_values(array_map(fn($p)=>array_merge($p,['projectRevision'=>Planning::revision($p)]),$projects)):[],'planningRevision'=>hash('sha256',json_encode($projects,JSON_THROW_ON_ERROR)),'trafficProfile'=>$profile,'catalogue'=>array_values($catalogue),'catalogueRevision'=>hash('sha256',json_encode($catalogue,JSON_THROW_ON_ERROR)),'user'=>['username'=>$user['username'],'name'=>$user['name'],'role'=>$role,'rights'=>$rights],'accounts'=>$role==='director'?array_values(array_map(fn($u)=>array_intersect_key($u,array_flip(['username','name','role','enabled'])),$accounts)):[]]);
+                return $this->response(['csrf'=>$csrf,'revision'=>$revision,'entries'=>$entries,'media'=>$files,'serverTime'=>microtime(true),'uploadLimit'=>ini_get('upload_max_filesize'),'mode'=>$mode,'history'=>array_map(fn($h)=>['id'=>$h['id'],'at'=>$h['at'],'count'=>count($h['entries']),'actor'=>$h['actor']??''],$history),'storageBytes'=>array_sum(array_column($files,'bytes')),'branding'=>$branding,'news'=>in_array($role,['director','editor','journalist'],true)?$news:[],'audit'=>$role==='director'?$audit:[],'templates'=>array_values($templates),'production'=>array_values($production),'productionRevision'=>hash('sha256',json_encode($production,JSON_THROW_ON_ERROR)),'projects'=>in_array('schedule',$rights,true)||in_array('*',$rights,true)?array_values(array_map(fn($p)=>array_merge($p,['projectRevision'=>Planning::revision($p)]),$projects)):[],'planningRevision'=>hash('sha256',json_encode($projects,JSON_THROW_ON_ERROR)),'trafficProfile'=>$profile,'catalogue'=>array_values($catalogue),'catalogueRevision'=>hash('sha256',json_encode($catalogue,JSON_THROW_ON_ERROR)),'user'=>['username'=>$user['username'],'name'=>$user['name'],'role'=>$role,'rights'=>$rights],'accounts'=>$role==='director'?array_values(array_map(fn($u)=>array_intersect_key($u,array_flip(['username','name','role','enabled'])),$accounts)):[]]);
             }
             if(!$request->isMethod('POST'))return $this->response(['error'=>'Méthode interdite'],405);
             $record=function(string $event,string $detail)use($var,&$audit,$user):void{
@@ -593,8 +606,22 @@ final class RegieController
                 foreach($history as $h)if($h['id']===$id)return $this->response(['entries'=>$h['entries'],'revision'=>$revision]);
                 return $this->response(['error'=>'Version inconnue'],404);
             }
-            if($action==='schedule'){
+            if(in_array($action,['schedule','schedule-submit','schedule-approve','schedule-reject'],true)){
                 $body=json_decode($request->getContent(),true,512,JSON_THROW_ON_ERROR);
+                if(!is_array($body))throw new \InvalidArgumentException('Conducteur invalide');
+                if($action!=='schedule-submit'&&$role!=='director')return $this->response(['error'=>'Publication réservée au directeur'],403);
+                $reviewId=null;
+                if(in_array($action,['schedule-approve','schedule-reject'],true)){
+                    $reviewId=$body['id']??'';
+                    if(!is_string($reviewId)||!isset($reviews[$reviewId])||$reviews[$reviewId]['status']!=='pending')return $this->response(['error'=>'Demande indisponible'],409);
+                    if($action==='schedule-reject'){
+                        $reviews[$reviewId]['status']='rejected';$reviews[$reviewId]['reviewedBy']=$user['username']?:'root';$reviews[$reviewId]['reviewedAt']=gmdate('c');
+                        $this->store($var.'/schedule-reviews.json',$reviews);$record('VALIDATION','Refus / '.$reviewId);
+                        return $this->response(['ok'=>true]);
+                    }
+                    if(!\App\Service\ScheduleReview::canPublish($reviews[$reviewId],$revision))return $this->response(['error'=>'Conducteur de base modifié : soumettre une nouvelle version'],409);
+                    $body=$reviews[$reviewId];
+                }
                 if(($body['revision']??null)!==$revision)return $this->response(['error'=>'Le conducteur a changé. Recharger avant de modifier.'],409);
                 if(!is_array($body['entries']??null)||!array_is_list($body['entries'])||count($body['entries'])>5000)throw new \InvalidArgumentException('Conducteur invalide');
                 $next=Schedule::validate($body['entries']);
@@ -602,11 +629,23 @@ final class RegieController
                     if(!Schedule::generated($e['file'])&&!is_file($media.'/'.$e['file']))throw new \InvalidArgumentException('Média absent : '.$e['file']);
                     if(isset($library[$e['file']]['duration']) && ($e['offset']??0)+$e['duration']>$library[$e['file']]['duration']+0.5)throw new \InvalidArgumentException('Durée supérieure au média : '.$e['file']);
                 }
+                if($action==='schedule-submit'){
+                    if(count(array_filter($reviews,fn($r)=>$r['status']==='pending'))>=30)throw new \InvalidArgumentException('Trop de demandes en attente');
+                    $review=\App\Service\ScheduleReview::submit($next,$revision,$user['username']?:'root',time());
+                    $reviews[$review['id']]=$review;
+                    while(count($reviews)>100){foreach($reviews as $key=>$item)if($item['status']!=='pending'){unset($reviews[$key]);break;}}
+                    $this->store($var.'/schedule-reviews.json',$reviews);$record('VALIDATION','Soumission / '.$review['id']);
+                    return $this->response(['ok'=>true,'id'=>$review['id']]);
+                }
                 if($next!==$entries){
-                    array_unshift($history,['id'=>bin2hex(random_bytes(12)),'at'=>gmdate('c'),'entries'=>$entries]);
+                    array_unshift($history,['id'=>bin2hex(random_bytes(12)),'at'=>gmdate('c'),'actor'=>$user['username']?:'root','entries'=>$entries]);
                     $this->store($var.'/schedule-history.json',array_slice($history,0,20));
                     Schedule::save($var.'/schedule.json',$next);
                     $record('CONDUCTEUR',count($next).' programmes');
+                }
+                if($reviewId!==null){
+                    $reviews[$reviewId]['status']='published';$reviews[$reviewId]['reviewedBy']=$user['username']?:'root';$reviews[$reviewId]['reviewedAt']=gmdate('c');
+                    $this->store($var.'/schedule-reviews.json',$reviews);$record('VALIDATION','Publication / '.$reviewId);
                 }
                 return $this->response(['ok'=>true]);
             }
