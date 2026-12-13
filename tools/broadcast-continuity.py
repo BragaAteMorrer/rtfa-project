@@ -92,7 +92,8 @@ def guide_frame(b,directory,entry,elapsed):
     overlay=Image.new("RGBA",SIZE);d=ImageDraw.Draw(overlay)
     def ink(alpha):
         return tuple(bytes.fromhex(fg[1:]))+(round(255*alpha),)
-    p=asset(b,"logoImage",directory)
+    p=asset(b,"guideLogoMono",directory) if state["outro"]>0 else None
+    p=p or asset(b,"logoImage",directory)
     if p:
         logo=Image.open(p).convert("RGBA");c=state["corner"]
         logo.thumbnail((round(1280*(.46-.27*c)),418))

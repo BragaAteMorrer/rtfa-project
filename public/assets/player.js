@@ -42,7 +42,7 @@ function renderContinuity(t){if(active?.kind==='blue')return;
   const second=Math.floor(t);if(lastTick!==second){if(lastTick!==null)tickSound();lastTick=second;}
  }else{
   const lines=active.lines||[],elapsed=Math.max(0,t-active.start),length=active.end-active.start;
-  const state=rtfaGuideState(elapsed,length,lines.length),guide=document.getElementById('dailyGuide'),logo=document.getElementById('guideLogo'),src=identityUrl(mireBrand.logoImage);
+  const state=rtfaGuideState(elapsed,length,lines.length),guide=document.getElementById('dailyGuide'),logo=document.getElementById('guideLogo'),src=identityUrl(state.outro>0?mireBrand.guideLogoMono:null)||identityUrl(mireBrand.logoImage);
   if(src&&logo.getAttribute('src')!==src)logo.src=src;
   logo.hidden=!src;logo.style.left=(50-36*state.corner)+'%';logo.style.top=(48-34*state.corner)+'%';logo.style.width=(46-27*state.corner)+'%';logo.style.opacity=state.logoOpacity;
   guide.querySelector('h1').style.opacity=state.heading;document.getElementById('guideFarewell').style.opacity=state.outro;

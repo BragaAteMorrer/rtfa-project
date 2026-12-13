@@ -35,11 +35,17 @@ function identityRender(){
   for(const [id,y,width,color] of [['identityHour',48,5,fg],['identityMinute',22,3,fg],['identitySecond',12,1.5,accent]])dial.append(identitySvg('line',{id,x1:100,y1:105,x2:100,y2:y,stroke:color,'stroke-width':width}));
   dial.append(identitySvg('circle',{cx:100,cy:100,r:3,fill:accent}));content.append(dial);identityClockTick();
  }else if(identityMode==='guide'){
-  const guide=document.createElement('div');guide.className='identityGuide';guide.style.fontFamily=identityValue('guideFont')==='eurostile'?'var(--rtfa-display)':identityValue('guideFont');guide.style.color=identityValue('guideColor');guide.style.fontSize=identityNumber('guideSize',80,130,100)*.022+'cqw';
-  const heading=document.createElement('h4');heading.textContent='AU PROGRAMME AUJOURD’HUI';heading.style.color=identityValue('guideAccent');guide.append(heading);
+  logo.hidden=true;textLogo.hidden=true;
   const actual=entries.find(e=>e.file==='@guide'&&e.lines?.length)?.lines;
   const lines=actual||[{time:'18:00',title:'Le Journal'},{time:'18:30',title:'Documentaire'},{time:'19:30',title:'Émission'},{time:'20:00',title:'Le Grand Journal'},{time:'21:00',title:'Le film de votre soirée'},{time:'23:00',title:'Le Journal de la nuit'}];
-  for(const l of lines.slice(0,7)){const row=document.createElement('p'),time=document.createElement('b'),title=document.createElement('span');time.textContent=l.time;time.style.color=identityValue('guideAccent');title.textContent=l.title;row.append(time,title);guide.append(row);}content.append(guide);
+  const guide=document.createElement('div');guide.style.cssText='position:absolute;inset:0;color:'+identityValue('guideColor')+';font-family:var(--rtfa-display)';
+  const mark=document.createElement('img');mark.style.cssText='position:absolute;transform:translate(-50%,-50%);max-height:58%;object-fit:contain';guide.append(mark);
+  const title=document.createElement('div');title.textContent='LES PROGRAMMES DE LA JOURNÉE';title.style.cssText='position:absolute;left:30%;top:5%;width:66%;text-align:center;font-size:3.5cqw';guide.append(title);
+  const rows=document.createElement('div');rows.style.cssText='position:absolute;left:5%;right:5%;top:28%;height:65%;font-size:3cqw';guide.append(rows);
+  const farewell=document.createElement('div');farewell.textContent='BONNE SOIRÉE';farewell.style.cssText='position:absolute;bottom:7%;width:100%;text-align:center;font-size:4cqw';guide.append(farewell);content.append(guide);
+  const length=34+Math.max(0,Math.ceil(lines.length/7)-1)*12,started=performance.now();
+  function draw(now){if(!guide.isConnected||identityMode!=='guide'||document.hidden)return;const state=rtfaGuideState((now-started)/1000%length,length,lines.length);identityImage(mark,(state.outro>0&&identityAsset('guideLogoMono'))||logoSrc);mark.style.left=(50-36*state.corner)+'%';mark.style.top=(48-34*state.corner)+'%';mark.style.width=(46-27*state.corner)+'%';mark.style.opacity=state.logoOpacity;title.style.opacity=state.heading;farewell.style.opacity=state.outro;rows.style.opacity=state.rowsOpacity;const key=state.page+':'+state.count;if(rows.dataset.key!==key){rows.dataset.key=key;rows.replaceChildren();for(const line of lines.slice(state.page*7,state.page*7+state.count)){const row=document.createElement('div');row.style.cssText='height:14.2857%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';row.textContent=String(line.time).replace(':','H')+' : '+String(line.title).toUpperCase();rows.append(row);}}requestAnimationFrame(draw);}
+  requestAnimationFrame(draw);
  }else if(identityMode==='video'){const label=document.createElement('span');label.textContent='IMAGE DE PROGRAMME — SIMULATION';label.className='identityVideoSample';content.append(label);}
  for(const b of document.querySelectorAll('[data-identity-mode]')){b.classList.toggle('selected',b.dataset.identityMode===identityMode);b.setAttribute('aria-pressed',String(b.dataset.identityMode===identityMode));}
 }

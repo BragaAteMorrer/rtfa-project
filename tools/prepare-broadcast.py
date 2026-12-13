@@ -1,3 +1,4 @@
+import os
 #!/usr/bin/env python3
 """Build a scheduled HLS window locally, with no encoding on shared hosting."""
 import argparse
@@ -41,6 +42,11 @@ def main():
     p.add_argument("--profile",type=Path)
     p.add_argument("--cache",type=Path,help="Optional immutable HLS block cache")
     args = p.parse_args()
+    if not os.environ.get("RTFA_EUROSTILE_FONT"):
+        candidates=[args.identity_dir.parent.parent/"fonts"/"eurostile.ttf",args.identity_dir.parent/"fonts"/"eurostile.ttf"]
+        for candidate in candidates:
+            if candidate.is_file():
+                os.environ["RTFA_EUROSTILE_FONT"]=str(candidate.resolve());break
     version = subprocess.check_output(["ffmpeg","-version"]).decode() if args.cache else ""
     branding=json.loads(args.branding.read_text(encoding="utf-8")) if args.branding else {}
     library=json.loads(args.library.read_text(encoding="utf-8")) if args.library else {}

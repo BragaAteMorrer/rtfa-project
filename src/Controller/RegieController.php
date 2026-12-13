@@ -501,7 +501,7 @@ final class RegieController
                     $url=parse_url($radio);
                     if(strlen($radio)>2048||!filter_var($radio,FILTER_VALIDATE_URL)||!is_array($url)||($url['scheme']??'')!=='https'||empty($url['host'])||isset($url['user'])||isset($url['pass'])||isset($url['fragment']))throw new \InvalidArgumentException('Flux radio HTTPS direct attendu, sans identifiants');
                 }
-                $next+=['guideAudio'=>$branding['guideAudio']??null,'guideBackground'=>$branding['guideBackground']??null,'clockBackground'=>$branding['clockBackground']??null];
+                $next+=['guideLogoMono'=>$branding['guideLogoMono']??null,'guideAudio'=>$branding['guideAudio']??null,'guideBackground'=>$branding['guideBackground']??null,'clockBackground'=>$branding['clockBackground']??null];
                 foreach(['guideColor'=>'#ffffff','guideAccent'=>'#f2d89b','clockColor'=>'#ebebeb','clockAccent'=>'#b53838','continuityBg'=>'#141b35'] as $key=>$default){
                     $value=$request->request->get($key,$branding[$key]??$default);
                     if(!preg_match('/^#[0-9a-fA-F]{6}$/D',$value))throw new \InvalidArgumentException('Couleur invalide');
@@ -530,7 +530,7 @@ final class RegieController
                 if(!is_dir($dir)&&!mkdir($dir,0700,true)&&!is_dir($dir))throw new \RuntimeException('Stockage indisponible');
                 $new=[];
                 try{
-                    foreach(['logoImage','mireImage','guideBackground','clockBackground'] as $field){
+                    foreach(['logoImage','guideLogoMono','mireImage','guideBackground','clockBackground'] as $field){
                         if($request->request->get('remove_'.$field)==='1')$next[$field]=null;
                         $file=$request->files->get($field);
                         if(!$file)continue;
@@ -572,9 +572,9 @@ final class RegieController
                     if(!$next['analogVideo'])$next['analogEnabled']=false;
                     $this->store($var.'/branding.json',$next);
                 }catch(\Throwable $e){foreach($new as $id)@unlink($dir.'/'.$id);throw $e;}
-                foreach(['logoImage','mireImage','guideAudio','guideBackground','clockBackground','analogVideo'] as $field){
+                foreach(['logoImage','guideLogoMono','mireImage','guideAudio','guideBackground','clockBackground','analogVideo'] as $field){
                     $old=$branding[$field]??null;
-                    if(is_string($old)&&$old!==$next[$field]&&preg_match('/^[a-f0-9]{32}\.(png|jpg|webp|mp3|wav|ogg|mp4)$/D',$old)&&!in_array($old,[$next['logoImage'],$next['mireImage'],$next['guideAudio'],$next['guideBackground'],$next['clockBackground'],$next['analogVideo']],true))@unlink($dir.'/'.$old);
+                    if(is_string($old)&&$old!==$next[$field]&&preg_match('/^[a-f0-9]{32}\.(png|jpg|webp|mp3|wav|ogg|mp4)$/D',$old)&&!in_array($old,[$next['logoImage'],$next['guideLogoMono'],$next['mireImage'],$next['guideAudio'],$next['guideBackground'],$next['clockBackground'],$next['analogVideo']],true))@unlink($dir.'/'.$old);
                 }
                 $record('HABILLAGE','Paramètres publiés');
                 return $this->response(['ok'=>true]);

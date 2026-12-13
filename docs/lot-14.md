@@ -17,3 +17,5 @@ La présentation quotidienne est générée immédiatement après le générique
 
 ## Habillage rétro 14.11
 Le départ est calculé à rebours depuis le premier programme. Guide animé et paginé, logo classique configuré dans Identité, fond et audio via les champs existants. Installer la police autorisée dans shared/fonts/eurostile.ttf et définir RTFA_EUROSTILE_FONT pour FFmpeg/Pillow. Aucun média fourni n'est publié dans GitHub. Le guide dure au minimum 34 s et 12 s supplémentaires par page; le réglage de durée supérieur est conservé. Le logo monochrome dédié et aperçu animé dans l'éditeur d'identité restent à intégrer.
+
+Le TTF est détecté automatiquement depuis shared/fonts et reste privé; le navigateur utilise WOFF2. Le logo monochrome facultatif est configurable via Identité et apparaît en sortie. L'aperçu Identité utilise la même chronologie JS.
