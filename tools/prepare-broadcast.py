@@ -1,7 +1,7 @@
-import os
 #!/usr/bin/env python3
 """Build a scheduled HLS window locally, with no encoding on shared hosting."""
 import argparse
+import os
 import datetime as dt
 import hashlib
 import json
