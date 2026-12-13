@@ -1,3 +1,4 @@
+import os
 #!/usr/bin/env python3
 """Build a scheduled HLS window locally, with no encoding on shared hosting."""
 import argparse
@@ -41,6 +42,11 @@ def main():
     p.add_argument("--profile",type=Path)
     p.add_argument("--cache",type=Path,help="Optional immutable HLS block cache")
     args = p.parse_args()
+    if not os.environ.get("RTFA_EUROSTILE_FONT"):
+        candidates=[args.identity_dir.parent.parent/"fonts"/"eurostile.ttf",args.identity_dir.parent/"fonts"/"eurostile.ttf"]
+        for candidate in candidates:
+            if candidate.is_file():
+                os.environ["RTFA_EUROSTILE_FONT"]=str(candidate.resolve());break
     version = subprocess.check_output(["ffmpeg","-version"]).decode() if args.cache else ""
     branding=json.loads(args.branding.read_text(encoding="utf-8")) if args.branding else {}
     library=json.loads(args.library.read_text(encoding="utf-8")) if args.library else {}
@@ -112,20 +118,22 @@ def main():
                 video="0:v:0";audio="1:a:0";clean=True
             elif generated:
                 frame_dir.mkdir()
-                for second in range(math.ceil(seconds)):
+                rate=25 if entry["file"]=="@guide" else 1
+                for index in range(math.ceil(seconds*rate)):
+                    second=index/rate
                     if entry["file"]=="@clock":
                         frame=continuity.clock_frame(branding,args.identity_dir,absolute+second)
                     else:
                         frame=continuity.guide_frame(branding,args.identity_dir,entry,elapsed+second)
-                    frame.save(frame_dir/f"frame{second:06d}.png")
-                command += ["-framerate","1","-i",str(frame_dir/"frame%06d.png")]
+                    frame.save(frame_dir/f"frame{index:06d}.png")
+                command += ["-framerate",str(rate),"-i",str(frame_dir/"frame%06d.png")]
                 video="0:v:0";audio="1:a:0"
                 guide_audio=continuity.asset(branding,"guideAudio",args.identity_dir)
                 if entry["file"]=="@clock":
                     volume=max(0,min(100,float(branding.get("clockVolume",55))))/1000
                     command += ["-f","lavfi","-i",f"aevalsrc={volume}*sin(2*PI*1000*t)*lt(mod(t\\,1)\\,0.09):s=48000"]
                 elif guide_audio:
-                    command += ["-stream_loop","-1","-i",str(guide_audio)]
+                    command += ["-stream_loop","-1","-ss",str(elapsed),"-i",str(guide_audio)]
                 else:
                     command += ["-f","lavfi","-i","anullsrc=r=48000:cl=stereo"]
             elif path and "video" in kinds:

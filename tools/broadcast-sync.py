@@ -58,11 +58,14 @@ def main():
         for name in ("branding.json","library.json","traffic-profile.json"):
             (base/name).write_bytes(remote(f'if test -f {root}/shared/var/{name}; then cat {root}/shared/var/{name}; else printf "{{}}"; fi'))
         branding=json.loads((base/"branding.json").read_bytes())
-        for key in ("logoImage","mireImage","guideBackground","clockBackground","guideAudio","analogVideo"):
+        for key in ("logoImage","guideLogoMono","mireImage","guideBackground","clockBackground","guideAudio","analogVideo"):
             f=branding.get(key,"")
             if not f:continue
             if not re.fullmatch(r"[a-f0-9]{32}\.(png|jpg|webp|mp3|wav|ogg|mp4)",f):raise ValueError("Invalid identity asset")
             subprocess.run(scp+[f"{a.host}:{root}/shared/var/identity/{f}",str(identity/f)],check=True)
+        if remote(f"test -r {root}/shared/fonts/eurostile.ttf && echo yes || echo no").strip()==b"yes":
+            (base/"fonts").mkdir()
+            subprocess.run(scp+[f"{a.host}:{root}/shared/fonts/eurostile.ttf",str(base/"fonts/eurostile.ttf")],check=True)
         out=base/"out"
         cmd=[sys.executable,str(Path(__file__).with_name("prepare-broadcast.py")),"--schedule",str(schedule),"--media",str(media),"--start",a.start,"--hours",str(a.hours),"--mire",str(a.mire.resolve()),"--out",str(out)]
         cmd += ["--branding",str(base/"branding.json"),"--identity-dir",str(identity),"--library",str(base/"library.json"),"--profile",str(base/"traffic-profile.json")]

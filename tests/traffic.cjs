@@ -81,3 +81,17 @@ const spaced=compile(slots,config,restricted({minSpacing:86400})).entries.filter
 assert.equal(spaced.length,1);
 assert.ok(compile(slots,config,restricted({startTime:'18:00',endTime:'01:00'})).entries.some(e=>e.file==='ad.mp4'));
 console.log('Advertising schedule rules OK');
+
+{
+
+ // Lot 14: official opening at 17:45, immediate daily guide, then news clock.
+ const official=[slot('Ouverture','17:45',900,'',{type:'opening'}),slot('Le Journal de 18h','18:00',900,'news.mp4',{category:'Information'}),slot('Nicky Larson','19:30',1800,'show.mp4')];
+ const daily=compile(official,config,media).entries;
+ const op=daily.find(x=>x.file==='opening.mp4'),g=daily.find(x=>x.file==='@guide'),clock=daily.find(x=>x.file==='@clock');
+ assert.equal(op.start,'2026-12-07T16:58:15.000Z');
+ assert.equal(ts(g.start),ts(op.start)+op.duration);
+ assert.equal(ts(clock.start),ts(g.start)+g.duration);
+ assert.equal(ts(clock.start)+clock.duration,ts(official[1].start));
+ assert.equal(daily.filter(x=>x.file==='@guide').length,1);
+
+}

@@ -1,0 +1,11 @@
+'use strict';
+const assert=require('node:assert/strict'),{execFileSync}=require('node:child_process');
+const media=[{file:'h.mp4',title:'H S01E01',duration:1400,category:'Série'}];
+const catalogue=[{id:'TV-RTFA-H',rights:'Confirmés',title:'H'}];
+const episodes=[{id:'1',catalogId:'TV-RTFA-H',file:'h.mp4',season:1,episode:1,status:'approved'}];
+const slots=[{title:'H',catalogId:'TV-RTFA-H',start:'2026-12-18T19:15:00Z',duration:1800,file:'',type:'program'}];
+const settings={fade:0,breakEvery:0,adMax:0,guide:60,clock:15};
+const run=cat=>JSON.parse(execFileSync(process.execPath,['tools/editorial-compile.cjs'],{input:JSON.stringify({media,catalogue:cat,episodes,slots,settings,published:[],observed:[]})}));
+const r=run(catalogue);assert.equal(r.slots[0].file,'h.mp4');assert.equal(r.entries.find(x=>x.file==='h.mp4').duration,1400);
+assert(run([{...catalogue[0],rights:'À vérifier'}]).missing.length);
+console.log('Headless editorial compiler OK');

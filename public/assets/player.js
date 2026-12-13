@@ -42,9 +42,13 @@ function renderContinuity(t){if(active?.kind==='blue')return;
   const second=Math.floor(t);if(lastTick!==second){if(lastTick!==null)tickSound();lastTick=second;}
  }else{
   const lines=active.lines||[],elapsed=Math.max(0,t-active.start),length=active.end-active.start;
-  const count=Math.min(lines.length,Math.floor(elapsed/Math.max(.5,(length-2)/Math.max(1,lines.length)))+1);
-  const page=Math.floor(Math.max(0,count-1)/7),key=active.start+':'+count;
-  if(guideKey!==key){guideKey=key;const root=document.getElementById('guideLines');root.replaceChildren();for(const line of lines.slice(page*7,count)){const row=document.createElement('div'),time=document.createElement('b'),title=document.createElement('span');time.textContent=line.time;title.textContent=line.title;row.append(time,title);root.append(row);}}
+  const state=rtfaGuideState(elapsed,length,lines.length),guide=document.getElementById('dailyGuide'),logo=document.getElementById('guideLogo'),src=identityUrl(state.outro>0?mireBrand.guideLogoMono:null)||identityUrl(mireBrand.logoImage);
+  if(src&&logo.getAttribute('src')!==src)logo.src=src;
+  logo.hidden=!src;logo.style.left=(50-36*state.corner)+'%';logo.style.top=(48-34*state.corner)+'%';logo.style.width=(46-27*state.corner)+'%';logo.style.opacity=state.logoOpacity;
+  guide.querySelector('h1').style.opacity=state.heading;document.getElementById('guideFarewell').style.opacity=state.outro;
+  const root=document.getElementById('guideLines');root.style.opacity=state.rowsOpacity;
+  const key=active.start+':'+state.page+':'+state.count+':'+JSON.stringify(lines);
+  if(guideKey!==key){guideKey=key;root.replaceChildren();for(const line of lines.slice(state.page*7,state.page*7+state.count)){const row=document.createElement('div'),time=document.createElement('b'),title=document.createElement('span');time.textContent=String(line.time).replace(':','H')+' :';title.textContent=String(line.title).toUpperCase();row.append(time,title);root.append(row);}}
   const audio=mireBrand.guideAudio;
   if(hasSound&&(!draftMode||draftRunning)&&typeof audio==='string'&&/^[a-f0-9]{32}\.(mp3|wav|ogg)$/.test(audio)){
    const src='/api/identity/'+audio;if(guideSound.getAttribute('src')!==src){guideSound.src=src;guideSound.loop=true;}
