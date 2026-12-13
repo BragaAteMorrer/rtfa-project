@@ -154,10 +154,16 @@ function trafficCompile(slots,settings,catalog,partial=false){
   if(prev&&Date.parse(prev.start)/1000+prev.duration>start)throw Error('Créneaux superposés : '+slot.title);
   if(!prev||dayOf(prev)!==day){
    const lines=sorted.filter(s=>dayOf(s)===day&&s.type!=='closing').map(s=>({title:s.title,time:localInput(new Date(s.start)).slice(11,16)}));
-   const guideStart=start-guideLength-clockReserve;
    const openingSlot=slots.find(s=>s.type==='opening'&&dayOf(s)===day);const dayOpening=byFile.get(openingSlot?.file)||opening;
-   if(dayOpening){const len=Math.floor(dayOpening.duration);add(dayOpening,dayOpening.title,guideStart-len,len,0,true);}else if(partial&&openingSlot){missing.push(openingSlot.title);}
-
+   const openingLength=dayOpening?Math.floor(Number(dayOpening.duration)):0;
+   const plannedOpening=openingSlot?Date.parse(openingSlot.start)/1000:NaN;
+   // Respect the opening slot; guide follows the last frame without a gap.
+   // Legacy imports sometimes place opening at the same time as the normalized 18h news.
+   const latestOpening=start-clockReserve-guideLength-openingLength;
+   const openingStart=Number.isFinite(plannedOpening)&&plannedOpening<start?plannedOpening:latestOpening;
+   if(openingStart>latestOpening)throw Error('Ouverture et présentation trop longues avant '+slot.title);
+   const guideStart=openingStart+openingLength;
+   if(dayOpening){if(openingLength<1)throw Error('Durée du générique inconnue');add(dayOpening,dayOpening.title,openingStart,openingLength,0,true);}else if(partial&&openingSlot){missing.push(openingSlot.title);}
    out.push({file:'@guide',title:'Au programme aujourd’hui',start:new Date(guideStart*1000).toISOString(),duration:guideLength,lines});
   }
   const special=slot.type==='opening'?opening:slot.type==='closing'?(byFile.get(slot.file)||closing):null;
