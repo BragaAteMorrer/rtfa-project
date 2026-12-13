@@ -14,8 +14,12 @@ final class BroadcastController
             $modeFile=$root.'/var/antenna-mode.json';
             $mode=is_file($modeFile)?json_decode(file_get_contents($modeFile),true,512,JSON_THROW_ON_ERROR):[];
             if(($mode['mode']??'auto')==='mire'||(($mode['mode']??'auto')==='manual'&&($mode['program']['end']??0)>microtime(true)))return new Response("#EXTM3U\n# RTFA: intervention antenne, flux HLS suspendu\n",503,$headers);
-            $hash=is_file($schedule)?hash_file('sha256',$schedule):hash('sha256','[]');
-            $windows=\App\Service\BroadcastWindow::inspect($root.'/var',$hash,microtime(true));
+            $raw=is_file($schedule)?file_get_contents($schedule):'[]';
+            if($raw===false)throw new \RuntimeException('Conducteur illisible');
+            $hash=hash('sha256',$raw);
+            $entries=json_decode($raw,true,512,JSON_THROW_ON_ERROR);
+            if(!is_array($entries)||!array_is_list($entries))throw new \RuntimeException('Conducteur invalide');
+            $windows=\App\Service\BroadcastWindow::inspect($root.'/var',$hash,microtime(true),$entries);
             $data=$windows['selected'];
             if(!$data)return new Response("#EXTM3U\n# RTFA: aucune fenêtre valide pour ce conducteur\n",503,$headers+['Retry-After'=>'10']);
             $breaks=$data['discontinuities']??[];

@@ -133,29 +133,8 @@ for attempt in $(seq 1 12); do
     status=$(curl -sS --max-time 10 -D "$probe/headers" -o "$probe/body" -w '%{http_code}' "$url/live/index.m3u8?rev=$sha")
     [[ "$status" == 200 || "$status" == 503 ]] && grep -q '^#EXTM3U' "$probe/body" || { echo "HLS route unhealthy: $status"; exit 1; }
     echo "HLS route available: HTTP $status"
-    # Install a single persistent, non-overlapping media normalization task if supported.
-    if command -v python3 >/dev/null && command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null && command -v crontab >/dev/null; then
-      cronfile=$(mktemp)
-      { crontab -l 2>/dev/null || true; } | grep -v ' # RTFA_MEDIA_NORMALIZER
-    exit 0
-  fi
-  sleep 5
-done
-echo "HTTP health check failed; check document root, TLS and PHP handler"
-for endpoint in release.txt player.html api/antenne api/regie "$entry"; do
-  echo "HTTPS $endpoint: $(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$url/$endpoint" || true)"
-done
-ls -ld "$root" "$root/releases" "$release" "$release/public" "$root/current"
-ls -l "$release/public/release.txt" "$release/public/player.html"
-if command -v namei >/dev/null; then namei -l "$root/current/public/release.txt"; fi
-exit 1
- > "$cronfile" || true
-      printf '*/5 * * * * PATH=%s %s "%s/current/tools/media-normalize.py" --root "%s" >> "%s/shared/var/media-normalizer.log" 2>&1 # RTFA_MEDIA_NORMALIZER\n' "$PATH" "$(command -v python3)" "$root" "$root" "$root" >> "$cronfile"
-      if crontab "$cronfile"; then echo "Media normalization cron installed"; else echo "::warning::Media normalization cron installation failed"; fi
-      rm -f "$cronfile"
-    else
-      echo "::warning::Automatic media conversion unavailable: Python, FFmpeg, FFprobe or cron missing on hosting"
-    fi
+    # Runtime jobs are opt-in: shared hosting permission must be confirmed.
+    echo "Runtime jobs are managed separately; existing crontab left unchanged."
     echo "Deployment healthy: $sha"
     exit 0
   fi
