@@ -1,0 +1,7 @@
+{
+  "allowedHosts": [
+    "www.googleapis.com",
+    "media.example.org"
+  ],
+  "sources": []
+}

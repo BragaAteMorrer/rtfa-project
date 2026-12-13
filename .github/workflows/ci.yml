@@ -29,6 +29,9 @@ jobs:
       - run: node tests/traffic-episodes.cjs
       - run: node tests/series-manager.cjs
       - run: node tests/editorial.cjs
+      - run: node tests/editorial-headless.cjs
+      - run: python3 tests/editorial-sync.py
+      - run: php -l tools/editorial-generate.php
       - run: php tests/advertising.php
       - run: php tests/collaboration.php
       - run: php tests/schedule-review.php
