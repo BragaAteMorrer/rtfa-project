@@ -76,23 +76,41 @@ def clock_frame(b,directory,t):
     d.text((640,690),"LA PREMIÈRE",font=font(25),fill=fg,anchor="mm")
     return im
 
+def guide_state(elapsed,length,total):
+    t=max(0,min(1,elapsed/max(1,length)))
+    def smooth(x):
+        x=max(0,min(1,x));return x*x*(3-2*x)
+    move=smooth((t-.18)/.12);out=smooth((t-.74)/.12)
+    pages=max(1,math.ceil(total/7));progress=max(0,min(1,(t-.32)/.39))*pages
+    page=min(pages-1,math.floor(progress));n=min(7,max(0,total-page*7))
+    return dict(corner=move*(1-out),logoOpacity=smooth(t/.07)*(1-smooth((t-.97)/.03)),heading=move*(1-out),page=page,count=min(n,math.floor((progress-page)*n*1.6)+1) if n else 0,rowsOpacity=smooth((t-.30)/.04)*(1-smooth((t-.71)/.04)),outro=smooth((t-.85)/.05)*(1-smooth((t-.97)/.03)))
+
 def guide_frame(b,directory,entry,elapsed):
-    im=background(b,"guideBackground",directory);d=ImageDraw.Draw(im)
-    fg=color(b,"guideColor","#ffffff");accent=color(b,"guideAccent","#f2d89b")
-    family=b.get("guideFont","eurostile");size=int(32*max(80,min(130,int(b.get("guideSize",100))))/100)
-    d.text((640,78),"AU PROGRAMME AUJOURD’HUI",font=font(39,family),fill=accent,anchor="mm")
-    d.line((100,119,1180,119),fill=accent,width=2)
-    lines=entry.get("lines",[])
-    count=min(len(lines),int(elapsed/max(.5,(float(entry["duration"])-2)/max(1,len(lines))))+1)
-    page=max(0,count-1)//7
-    for i,line in enumerate(lines[page*7:count]):
-        y=165+i*72
-        d.text((285,y),str(line["time"]),font=font(size,family),fill=accent,anchor="rm")
-        title=str(line["title"])
-        while title and d.textlength(title,font=font(size,family))>835:title=title[:-1]
-        if title!=line["title"]:title=title[:-1]+"…"
-        d.text((330,y),title,font=font(size,family),fill=fg,anchor="lm")
-    return im
+    im=background(b,"guideBackground",directory).convert("RGBA")
+    fg=color(b,"guideColor","#ffffff");family=b.get("guideFont","eurostile")
+    lines=entry.get("lines",[]);state=guide_state(elapsed,float(entry["duration"]),len(lines))
+    overlay=Image.new("RGBA",SIZE);d=ImageDraw.Draw(overlay)
+    def ink(alpha):
+        return tuple(bytes.fromhex(fg[1:]))+(round(255*alpha),)
+    p=asset(b,"logoImage",directory)
+    if p:
+        logo=Image.open(p).convert("RGBA");c=state["corner"]
+        logo.thumbnail((round(1280*(.46-.27*c)),418))
+        logo.putalpha(logo.getchannel("A").point(lambda x:round(x*state["logoOpacity"])))
+        x=round(1280*(.5-.36*c)-logo.width/2);y=round(720*(.48-.34*c)-logo.height/2)
+        overlay.alpha_composite(logo,(x,y))
+    for i,title in enumerate(["LES PROGRAMMES","DE LA JOURNÉE"]):
+        d.text((806,49+i*60),title,font=font(44,family),fill=ink(state["heading"]),anchor="mm")
+    size=int(39*max(80,min(130,int(b.get("guideSize",100))))/100)
+    for i,line in enumerate(lines[state["page"]*7:state["page"]*7+state["count"]]):
+        y=234+i*67;f=font(size,family)
+        d.text((64,y),str(line["time"]).replace(":","H")+" :",font=f,fill=ink(state["rowsOpacity"]),anchor="lm")
+        title=str(line["title"]).upper()
+        while len(title)>1 and d.textlength(title,font=f)>865:title=title[:-1]
+        if title!=str(line["title"]).upper():title=title[:-1]+"…"
+        d.text((340,y),title,font=f,fill=ink(state["rowsOpacity"]),anchor="lm")
+    d.text((640,642),"BONNE SOIRÉE",font=font(51,family),fill=ink(state["outro"]),anchor="mm")
+    return Image.alpha_composite(im,overlay).convert("RGB")
 
 def music_frame(b,directory,title):
     im=background(b,"guideBackground",directory);d=ImageDraw.Draw(im)

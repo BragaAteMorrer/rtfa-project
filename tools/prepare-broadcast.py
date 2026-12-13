@@ -112,20 +112,22 @@ def main():
                 video="0:v:0";audio="1:a:0";clean=True
             elif generated:
                 frame_dir.mkdir()
-                for second in range(math.ceil(seconds)):
+                rate=25 if entry["file"]=="@guide" else 1
+                for index in range(math.ceil(seconds*rate)):
+                    second=index/rate
                     if entry["file"]=="@clock":
                         frame=continuity.clock_frame(branding,args.identity_dir,absolute+second)
                     else:
                         frame=continuity.guide_frame(branding,args.identity_dir,entry,elapsed+second)
-                    frame.save(frame_dir/f"frame{second:06d}.png")
-                command += ["-framerate","1","-i",str(frame_dir/"frame%06d.png")]
+                    frame.save(frame_dir/f"frame{index:06d}.png")
+                command += ["-framerate",str(rate),"-i",str(frame_dir/"frame%06d.png")]
                 video="0:v:0";audio="1:a:0"
                 guide_audio=continuity.asset(branding,"guideAudio",args.identity_dir)
                 if entry["file"]=="@clock":
                     volume=max(0,min(100,float(branding.get("clockVolume",55))))/1000
                     command += ["-f","lavfi","-i",f"aevalsrc={volume}*sin(2*PI*1000*t)*lt(mod(t\\,1)\\,0.09):s=48000"]
                 elif guide_audio:
-                    command += ["-stream_loop","-1","-i",str(guide_audio)]
+                    command += ["-stream_loop","-1","-ss",str(elapsed),"-i",str(guide_audio)]
                 else:
                     command += ["-f","lavfi","-i","anullsrc=r=48000:cl=stereo"]
             elif path and "video" in kinds:

@@ -156,15 +156,11 @@ function trafficCompile(slots,settings,catalog,partial=false){
    const lines=sorted.filter(s=>dayOf(s)===day&&s.type!=='closing').map(s=>({title:s.title,time:localInput(new Date(s.start)).slice(11,16)}));
    const openingSlot=slots.find(s=>s.type==='opening'&&dayOf(s)===day);const dayOpening=byFile.get(openingSlot?.file)||opening;
    const openingLength=dayOpening?Math.floor(Number(dayOpening.duration)):0;
-   const plannedOpening=openingSlot?Date.parse(openingSlot.start)/1000:NaN;
-   // Respect the opening slot; guide follows the last frame without a gap.
-   // Legacy imports sometimes place opening at the same time as the normalized 18h news.
-   const latestOpening=start-clockReserve-guideLength-openingLength;
-   const openingStart=Number.isFinite(plannedOpening)&&plannedOpening<start?plannedOpening:latestOpening;
-   if(openingStart>latestOpening)throw Error('Ouverture et présentation trop longues avant '+slot.title);
+   const dailyGuideLength=Math.max(guideLength, 34+Math.max(0,Math.ceil(lines.length/7)-1)*12);
+   const openingStart=start-clockReserve-dailyGuideLength-openingLength;
    const guideStart=openingStart+openingLength;
    if(dayOpening){if(openingLength<1)throw Error('Durée du générique inconnue');add(dayOpening,dayOpening.title,openingStart,openingLength,0,true);}else if(partial&&openingSlot){missing.push(openingSlot.title);}
-   out.push({file:'@guide',title:'Au programme aujourd’hui',start:new Date(guideStart*1000).toISOString(),duration:guideLength,lines});
+   out.push({file:'@guide',title:'Au programme aujourd’hui',start:new Date(guideStart*1000).toISOString(),duration:dailyGuideLength,lines,hideLogo:true});
   }
   const special=slot.type==='opening'?opening:slot.type==='closing'?(byFile.get(slot.file)||closing):null;
   if(special){const len=Math.floor(special.duration);if(len>slot.duration)throw Error('Générique trop long : '+slot.title);if(slot.type==='opening'){add(special,special.title,start,len,0,true);gap(start+len,end);}else{gap(start,end-len);add(special,special.title,end-len,len,0,true);}continue;}

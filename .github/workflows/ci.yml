@@ -30,6 +30,7 @@ jobs:
       - run: node tests/series-manager.cjs
       - run: node tests/editorial.cjs
       - run: node tests/editorial-headless.cjs
+      - run: node tests/guide-retro.cjs
       - run: python3 tests/editorial-sync.py
       - run: php -l tools/editorial-generate.php
       - run: php tests/advertising.php

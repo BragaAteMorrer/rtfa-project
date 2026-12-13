@@ -1,0 +1,1 @@
+const assert=require('node:assert/strict');const {rtfaGuideState:s}=require('../public/assets/guide-retro.js');assert.equal(s(0,34,14).logoOpacity,0);assert.equal(s(17,34,14).corner,1);assert.equal(s(24,34,14).page,1);assert(s(31,34,14).outro>.9);assert.equal(s(34,34,14).logoOpacity,0);console.log('Retro guide timeline OK');
